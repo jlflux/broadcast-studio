@@ -142,6 +142,7 @@ function paintBug() {
     field(i, 'rank').hidden = !style.showRank || !team.rank;
     setText(field(i, 'record'), team.record);
     field(i, 'record').hidden = !style.showRecords || !team.record;
+    panel.classList.toggle('hasRecord', !field(i, 'record').hidden);
     const logo = field(i, 'logo');
     const hasLogo = validImage(team.logo);
     logo.hidden = !hasLogo;
