@@ -6,11 +6,11 @@
 import {$$, byId, Doc, esc, getSession, onConnection, photoPosition, readable, setText, shade, toast, validImage} from './common.js';
 import {CLASSES} from './stat-graphics.js';
 import {PAPER, byNumber, footballGroups, gridShape, splitName} from './spotting-layout.js';
+import {playsSport, rosterFor, savedTeamFor, teamLabel} from './teams.js';
 
 const libraryDoc = new Doc('library', {onChange: () => { renderAll(); }, interval: 6000});
 const liveDoc = new Doc('live', {interval: 15000});
 const fail = error => toast(error.message || String(error), 'error');
-const sameName = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
 const local = {
   get: (key, fallback) => { try { const v = localStorage.getItem('studio.spot.' + key); return v === null ? fallback : JSON.parse(v); } catch { return fallback; } },
   set: (key, value) => { try { localStorage.setItem('studio.spot.' + key, JSON.stringify(value)); } catch {} },
@@ -23,7 +23,7 @@ let editSide = 0;
 
 const teams = () => libraryDoc.doc?.teams || [];
 const teamById = id => teams().find(t => t.id === id) || null;
-const rosterOf = (team, sport) => (libraryDoc.doc?.rosters || []).find(r => r.sport === sport && sameName(r.name, team.name));
+const rosterOf = (team, sport) => rosterFor(libraryDoc.doc, team, sport);
 const playersOf = (team, sport) => rosterOf(team, sport)?.players || [];
 const playerKey = (p, i) => p.id || 'i' + i;
 const classOf = cls => {
@@ -215,7 +215,7 @@ function renderControls() {
   document.body.classList.toggle('football', opts.sport === 'football');
   document.body.classList.toggle('basketball', opts.sport === 'basketball');
   $$('#spSport [data-sport]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.sport === opts.sport)));
-  const choices = [['', '— None —'], ...teams().map(t => [t.id, t.name])];
+  const choices = [['', '— None —'], ...teams().filter(t => playsSport(t, opts.sport)).map(t => [t.id, teamLabel(t)])];
   for (const [id, key] of [['spLeft', 'left'], ['spRight', 'right']]) {
     const select = byId(id);
     const signature = JSON.stringify(choices);
@@ -292,7 +292,7 @@ byId('edSide').onclick = event => {
 function saved() { setText('edSaved', 'Saved'); setTimeout(() => setText('edSaved', ''), 1500); }
 function savePlayer(team, key, field, value) {
   libraryDoc.commit(lib => {
-    const roster = (lib.rosters || []).find(r => r.sport === opts.sport && sameName(r.name, team.name));
+    const roster = rosterFor(lib, lib.teams.find(t => t.id === team.id) || team, opts.sport);
     const player = roster?.players.find((p, i) => playerKey(p, i) === key);
     if (!player) return false;
     const clean = value.trim().slice(0, LIMITS[field]);
@@ -333,9 +333,9 @@ onConnection(online => {
     // Start with today's game from the scorebug.
     const live = liveDoc.doc;
     opts.sport = live?.sport === 'basketball' ? 'basketball' : 'football';
-    const find = name => teams().find(t => sameName(t.name, name))?.id || '';
-    opts.left = find(live?.teams?.[0]?.name);
-    opts.right = find(live?.teams?.[1]?.name);
+    const find = side => (live?.teams?.[side] ? savedTeamFor(libraryDoc.doc, live.teams[side], opts.sport)?.id || '' : '');
+    opts.left = find(0);
+    opts.right = find(1);
     if (!opts.left && !opts.right && teams().length) opts.left = teams()[0].id;
     byId('app').hidden = false;
     renderAll(true);

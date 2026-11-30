@@ -415,7 +415,7 @@
           <section class="card">
             <p class="muted" id="bEmpty">Pick a team on the left, or make a new one. Everything here (info, logo, rosters) loads onto the scorebug and stat keeper when you pick the team for a game.</p>
             <form id="bForm" hidden autocomplete="off">
-              <header><h2 id="bTitle">New team</h2><div class="row"><span class="muted" id="bDirty"></span><button type="button" class="ghost" id="bDelete">Delete team</button><button class="primary">Save team</button></div></header>
+              <header><h2 id="bTitle">New team</h2><div class="row"><span class="muted" id="bDirty"></span><button type="button" class="ghost" id="bDelete">Delete team</button><button type="button" id="bDuplicate" title="Start a new team with this name, colors and logo (for another sport, the girls or boys team, or JV)">Duplicate</button><button class="primary">Save team</button></div></header>
               <div class="teamPreview" id="bPreview"><img alt="" hidden><strong></strong></div>
               <div class="grid4" style="margin-top:12px">
                 <label>School / team name<input id="bName" maxlength="40" required></label>
@@ -424,13 +424,19 @@
                 <label>Record<input id="bRecord" maxlength="12" placeholder="8-2"></label>
               </div>
               <div class="grid4" style="margin-top:10px">
+                <label>Sport<select id="bTeamSport"></select></label>
+                <label>Boys / girls<select id="bGender"></select></label>
+                <label>Level<select id="bLevel"></select></label>
+                <p class="hint" style="margin:0;align-self:end">One school can have several teams (boys and girls basketball, football, flag football). They all show as the school name on the scorebug.</p>
+              </div>
+              <div class="grid4" style="margin-top:10px">
                 <label>Main color<div class="colorPair"><input type="color" id="bColor"><input type="text" id="bColorHex" maxlength="7"></div></label>
                 <label>Edge stripe color<div class="colorPair"><input type="color" id="bAccent"><input type="text" id="bAccentHex" maxlength="7"></div></label>
                 <label>Logo<input type="file" id="bLogo" accept="image/png,image/jpeg,image/webp,image/svg+xml"></label>
                 <div style="align-self:end"><label class="check"><input type="checkbox" id="bBacking"> White circle behind logo</label><button type="button" class="ghost" id="bRemoveLogo">Remove logo</button></div>
               </div>
               <header style="margin-top:18px"><h2>Roster <span class="muted" id="bCount"></span></h2>
-                <div class="segmented" id="bSport" role="group" aria-label="Roster sport"><button type="button" data-sport="basketball">Basketball</button><button type="button" data-sport="football">Football</button></div></header>
+                <div class="segmented" id="bSport" role="group" aria-label="Roster sport"><button type="button" data-sport="basketball">Basketball</button><button type="button" data-sport="football" id="bSportFootball">Football</button></div></header>
               <label>Paste players (one per line: "12 John Smith G Sr", or CSV with a header)<textarea id="bPaste" placeholder="10 Ben Baguley G Jr&#10;3 Zion Blaze PG Jr"></textarea></label>
               <div class="row" style="margin-top:8px"><button type="button" id="bAddPasted">Add pasted players</button><label class="ghost" style="cursor:pointer">Import PDF or CSV…<input type="file" id="bImport" accept=".pdf,.csv,.txt,application/pdf,text/csv,text/plain" hidden></label><button type="button" id="bAddOne">+ Add one</button><button type="button" class="ghost" id="bClear">Clear roster</button></div>
               <div class="rosterList" id="bRoster"></div>
