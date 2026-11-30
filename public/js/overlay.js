@@ -92,7 +92,7 @@ function bugMarkup(layout, sport) {
     return `${teamMarkup(0, layout)}${teamMarkup(1, layout)}<div class="foot">${timing}<span class="situation" id="situation"></span></div>`;
   }
   if (layout === 'prime') {
-    return `${teamMarkup(0, layout)}<div class="center" id="center"><span class="clock" id="clock"></span><div class="row2"><span class="period" id="period"></span><span class="aux" id="aux"></span></div><div class="situation" id="situation"></div></div>${teamMarkup(1, layout)}`;
+    return `${teamMarkup(0, layout)}<div class="center" id="center">${ARROWS[0]}<span class="clock" id="clock"></span><div class="row2"><span class="period" id="period"></span><span class="aux" id="aux"></span></div><div class="situation" id="situation"></div>${ARROWS[1]}</div>${teamMarkup(1, layout)}`;
   }
   if (layout === 'badge') {
     return `${teamMarkup(0, layout)}${teamMarkup(1, layout)}<div class="center" id="center"><span class="parrow left" id="possLeft"></span><div class="timing">${timing}</div><div class="situation" id="situation"></div><span class="parrow right" id="possRight"></span></div>`;
