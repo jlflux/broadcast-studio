@@ -713,7 +713,7 @@ function renderBoxTab() {
   // "On air" next to a player takes their game line (same as Stat graphics → Game line)
   renderBoxScore(byId('bxBox'), stats, boxTeams, stats.sport === 'basketball' ? (team, id) => sgTake({scope: 'player', key: 'line', team, id}) : null);
   renderPlays(byId('bxPlays'), stats, boxTeams, id => statsDoc.commit(s => { s.events = s.events.filter(e => e.id !== id); })
-    .then(() => gameEntry.sendToBug(false, true)).catch(fail));
+    .then(() => gameEntry.sendToBug(false, true)).catch(fail), id => gameEntry.assignPlay(id), e => gameEntry.assignable(e));
 }
 byId('bxCompare').onclick = () => {
   if (statsDoc.doc.sport === 'basketball') { sgTake({scope: 'team', key: 'compare'}); return; }
