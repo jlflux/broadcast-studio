@@ -153,7 +153,11 @@ body.liveTab .workspace{grid-template-columns:minmax(0,1fr)}
 .gsClock{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-areas:"head head" "read btns" "set set";column-gap:12px;align-items:center;align-content:start}
 .gsClock>.between{grid-area:head}
 .gsClock>.between .label{margin:0}
-.gsClock>.readout{grid-area:read;font-size:46px;line-height:1.05}
+.gsClock>.readWrap{grid-area:read;display:flex;align-items:center;gap:6px}
+.gsClock .readout{font-size:46px;line-height:1.05}
+.gsClock .readWrap+.row{margin-top:0}
+.nudge{display:flex;flex-direction:column;gap:3px}
+.nudge button{min-height:0;height:21px;width:28px;padding:0;font-size:11px;line-height:1;display:grid;place-items:center}
 .gsClock>.row{grid-area:btns;justify-content:flex-end;gap:6px}
 .gsClock>.row .big{min-height:40px;padding:0 14px;font-size:16px}
 .gsClock>form{grid-area:set;margin-top:6px!important}
