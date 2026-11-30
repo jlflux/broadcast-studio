@@ -71,10 +71,7 @@ function teamMarkup(i, layout) {
   }
   const fouls = `<div class="fouls" data-f="foulsBox"><span data-f="fouls"></span><span class="bonus" data-f="bonus">BONUS</span></div>`;
   if (layout === 'badge') {
-    // Record under the logo, so the name has the whole card.
-    const badgeName = `<div class="tname"><span class="rank" data-f="rank"></span><span class="name" data-f="name"></span></div>`;
-    const badgeMark = `<div class="mark"><img data-f="logo" alt=""><span class="short" data-f="short"></span><span class="record" data-f="record"></span></div>`;
-    return `<div class="team ${side}" id="team${i}">${badgeMark}<div class="info">${badgeName}${fouls}</div><div class="score" data-f="score"></div><div class="ticks" data-f="timeouts"></div><span class="poss" data-f="poss"></span></div>`;
+    return `<div class="team ${side}" id="team${i}">${mark}<div class="info">${name}${fouls}</div><div class="score" data-f="score"></div><div class="ticks" data-f="timeouts"></div><span class="poss" data-f="poss"></span></div>`;
   }
   if (layout === 'ribbon') {
     return `<div class="team ${side}" id="team${i}"><div class="plate">${name}<div class="sub"><div class="ticks" data-f="timeouts"></div>${fouls}</div></div>${mark}<div class="score" data-f="score"></div><span class="poss" data-f="poss"></span></div>`;
