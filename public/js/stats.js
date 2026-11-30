@@ -4,6 +4,7 @@ import {defaultStats} from './defaults.js';
 import {pdfText} from './roster-import.js';
 import {createStatEntry} from './stat-entry.js';
 import {boxCsv, renderBoxScore, renderPlays} from './box-view.js';
+import {rosterFor, savedTeamFor, teamLabel} from './teams.js';
 
 const statsDoc = new Doc('stats', {onChange: () => render(), interval: 2000});
 const liveDoc = new Doc('live', {onChange: () => renderSync(), interval: 1000});
@@ -121,8 +122,10 @@ function renderRosters(force = false) {
     card.className = 'card';
     const players = S().teams[team].players;
     const saved = library.filter(r => r.sport === S().sport);
+    // Rosters are labeled with their team (Homewood · Girls basketball) so same-name schools are clear.
+    const rosterLabel = r => { const t = (libraryDoc.doc?.teams || []).find(x => x.id === r.teamId); return t ? teamLabel(t) : r.name; };
     card.innerHTML = `<header><h2>${esc(teamName(team))} <span class="muted">${players.length} players</span></h2>
-        <div class="row"><select data-lib>${saved.length ? saved.map(r => `<option value="${esc(r.id)}">${esc(r.name)} (${r.players.length})</option>`).join('') : '<option value="">No saved rosters</option>'}</select><button type="button" data-load>Load</button><button type="button" data-save>Save roster</button></div></header>
+        <div class="row"><select data-lib>${saved.length ? saved.map(r => `<option value="${esc(r.id)}">${esc(rosterLabel(r))} (${r.players.length})</option>`).join('') : '<option value="">No saved rosters</option>'}</select><button type="button" data-load>Load</button><button type="button" data-save>Save roster</button></div></header>
       <label>Paste a roster (one player per line: "12 John Smith QB Sr", or CSV with a header)<textarea data-paste placeholder="7 Marcus Hill QB Sr&#10;1 Dee Carter WR Jr"></textarea></label>
       <div class="row" style="margin-top:8px"><button type="button" class="primary" data-add>Add pasted players</button><label class="ghost" style="cursor:pointer">Import PDF or CSV…<input type="file" data-file accept=".pdf,.csv,.txt,application/pdf,text/csv,text/plain" hidden></label><button type="button" data-one>+ Add one</button><button type="button" class="ghost" data-clear>Clear roster</button></div>
       <div class="rosterList">${players.map(p => `<div class="rosterRow" data-id="${esc(p.id)}">${p.photo ? `<button type="button" class="thumb" title="Photo and alignment" data-thumb></button>` : `<label class="thumb" title="Add photo">＋<input type="file" accept="image/*" hidden data-photo></label>`}
@@ -144,12 +147,17 @@ function renderRosters(force = false) {
     };
     $('[data-save]', card).onclick = () => {
       const name = teamName(team);
+      let label = name;
       libraryDoc.commit(lib => {
         lib.rosters = lib.rosters || [];
-        const existing = lib.rosters.find(r => r.name === name && r.sport === S().sport);
+        // The saved team this side was loaded from (or the one with this name for this sport).
+        const owner = liveDoc.ready ? savedTeamFor(lib, L().teams[team], S().sport) : null;
+        if (owner) label = teamLabel(owner);
+        const existing = owner ? rosterFor(lib, owner, S().sport) : lib.rosters.find(r => !r.teamId && r.name === name && r.sport === S().sport);
         const roster = copy(S().teams[team].players);
-        if (existing) existing.players = roster; else lib.rosters.push({id: uid(), name, sport: S().sport, players: roster});
-      }).then(() => toast(`${name} ${S().sport} roster saved`)).catch(fail);
+        if (existing) Object.assign(existing, {players: roster, ...(owner ? {teamId: owner.id} : {})});
+        else lib.rosters.push({id: uid(), ...(owner ? {teamId: owner.id} : {}), name, sport: S().sport, players: roster});
+      }).then(() => toast(`${label} ${S().sport} roster saved`)).catch(fail);
     };
     $('[data-load]', card).onclick = () => {
       const roster = library.find(r => r.id === $('[data-lib]', card).value);

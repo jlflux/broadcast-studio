@@ -1,16 +1,18 @@
 // Team builder: create and edit saved teams (name, abbreviation, ranking,
-// record, colors, logo, and a roster for each sport) without putting them on
-// the scorebug. Teams live in the library doc; rosters are in the library's
-// roster list, matched to the team by name (the same rosters the stat keeper's
-// "Save roster" button writes).
+// record, colors, logo, sport / boys or girls / level, and rosters) without
+// putting them on the scorebug. Teams live in the library doc; rosters are in
+// the library's roster list, linked to their team by id. One school can have
+// several teams (Homewood boys basketball, Homewood girls basketball, …).
 import {$, $$, byId, copy, Doc, esc, hexColor, PHOTO_X, PHOTO_Y, photoPosition, readImage, readable, shade, toast, uid, validImage} from './common.js';
 import {parseRoster} from './stats-engine.js';
 import {pdfText} from './roster-import.js';
+import {GENDERS, LEVELS, TEAM_SPORTS, rosterFor, rosterSports, sameSquad, sortTeams, teamLabel, teamTag} from './teams.js';
 
 const SPORTS = ['basketball', 'football'];
 const sameName = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
 const blank = () => ({id: null, name: '', short: '', rank: '', record: '', color: '#323a46', accent: '#f2a900', logo: '', logoBacking: false,
-  rosters: {basketball: [], football: []}});
+  sport: '', gender: '', level: 'varsity', rosters: {basketball: [], football: []}});
+const squadOf = d => ({sport: d.sport || '', gender: d.gender || '', level: d.level || 'varsity'});
 
 export function initTeamBuilder({libraryDoc, liveDoc, statsDoc, change, cleanTeam, confirmBox, fail, loadProfile, photoData}) {
   let draft = null;        // the team being edited
@@ -20,9 +22,9 @@ export function initTeamBuilder({libraryDoc, liveDoc, statsDoc, change, cleanTea
   const photos = new Map();
 
   const teams = () => libraryDoc.doc?.teams || [];
-  const rosterOf = (name, s) => (libraryDoc.doc?.rosters || []).find(r => r.sport === s && sameName(r.name, name));
+  const rosterOf = (team, s) => rosterFor(libraryDoc.doc, team, s);
   const fromLibrary = team => ({...blank(), ...copy(team),
-    rosters: Object.fromEntries(SPORTS.map(s => [s, copy(rosterOf(team.name, s)?.players || [])]))});
+    rosters: Object.fromEntries(SPORTS.map(s => [s, copy(rosterOf(team, s)?.players || [])]))});
 
   function setDirty(value = true) {
     dirty = value;
@@ -35,19 +37,19 @@ export function initTeamBuilder({libraryDoc, liveDoc, statsDoc, change, cleanTea
   // ── Team list ──
   function renderList() {
     const query = byId('bSearch').value.trim().toLowerCase();
-    const list = teams().filter(t => !query || t.name.toLowerCase().includes(query) || t.short.toLowerCase().includes(query));
+    const list = teams().filter(t => !query || teamLabel(t).toLowerCase().includes(query) || t.short.toLowerCase().includes(query));
     const box = byId('bTeams');
     if (!teams().length) { box.innerHTML = '<p class="muted">No saved teams yet. Press "+ New team".</p>'; return; }
     if (!list.length) { box.innerHTML = '<p class="muted">No teams match.</p>'; return; }
     box.replaceChildren(...list.map(team => {
-      const counts = SPORTS.map(s => [s, rosterOf(team.name, s)?.players.length || 0]).filter(([, n]) => n)
-        .map(([s, n]) => `${n} ${s === 'basketball' ? 'BB' : 'FB'}`);
+      const counts = rosterSports(team).map(s => [s, rosterOf(team, s)?.players.length || 0]).filter(([, n]) => n)
+        .map(([s, n]) => (team.sport ? `${n}` : `${n} ${s === 'basketball' ? 'BB' : 'FB'}`));
       const row = document.createElement('button');
       row.type = 'button';
       row.className = 'bTeam';
       row.setAttribute('aria-current', String(draft?.id === team.id));
       row.innerHTML = `${validImage(team.logo) ? `<img src="${esc(team.logo)}" alt="">` : `<i class="swatch" style="--c:${esc(team.color)}"></i>`}
-        <span><strong>${esc(team.name)}</strong><small>${esc([team.short, team.record, counts.length ? counts.join(' · ') + ' players' : 'no roster'].filter(Boolean).join(' · '))}</small></span>`;
+        <span><strong>${esc(team.name)}${teamTag(team) ? ` <em class="bTag">${esc(teamTag(team))}</em>` : ''}</strong><small>${esc([team.short, team.record, counts.length ? counts.join(' · ') + ' players' : 'no roster'].filter(Boolean).join(' · '))}</small></span>`;
       row.onclick = async () => { if (draft?.id !== team.id && await okToLeave()) open(fromLibrary(team)); };
       return row;
     }));
@@ -61,11 +63,15 @@ export function initTeamBuilder({libraryDoc, liveDoc, statsDoc, change, cleanTea
     byId('bEmpty').hidden = true;
     byId('bForm').hidden = false;
     byId('bDelete').hidden = !draft.id;
+    byId('bDuplicate').hidden = !draft.id;
     byId('bName').value = draft.name;
     byId('bShort').value = draft.short;
     byId('bRank').value = draft.rank || '';
     byId('bRecord').value = draft.record || '';
     byId('bBacking').checked = Boolean(draft.logoBacking);
+    byId('bTeamSport').value = draft.sport || '';
+    byId('bGender').value = draft.gender || '';
+    byId('bLevel').value = draft.level || 'varsity';
     renderColors();
     renderPreview();
     renderRoster();
@@ -85,15 +91,19 @@ export function initTeamBuilder({libraryDoc, liveDoc, statsDoc, change, cleanTea
     img.hidden = !validImage(draft.logo);
     if (validImage(draft.logo)) img.src = draft.logo;
     $('strong', preview).textContent = draft.name || 'New team';
-    byId('bTitle').textContent = draft.id ? draft.name || 'Team' : 'New team';
+    byId('bTitle').textContent = draft.id || draft.name ? teamLabel({...draft, name: draft.name || 'New team'}) : 'New team';
     byId('bShort').placeholder = (draft.name.trim().slice(0, 3) || 'ABC').toUpperCase(); // used if left blank
     byId('bRemoveLogo').disabled = !draft.logo;
   }
 
   const players = () => draft.rosters[sport];
   function renderRoster() {
-    $$('#bSport [data-sport]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.sport === sport)));
-    byId('bCount').textContent = `${players().length} ${sport} players`;
+    // A sport team has one roster; an "all sports" team keeps one per sport.
+    const allowed = rosterSports(draft);
+    if (!allowed.includes(sport)) sport = allowed[0];
+    $$('#bSport [data-sport]').forEach(b => { b.setAttribute('aria-pressed', String(b.dataset.sport === sport)); b.hidden = !allowed.includes(b.dataset.sport); });
+    byId('bSportFootball').textContent = draft.sport === 'flag' ? 'Flag football' : 'Football';
+    byId('bCount').textContent = `${players().length} ${draft.sport === 'flag' ? 'flag football' : sport} players`;
     const list = byId('bRoster');
     list.innerHTML = players().map(p => `<div class="rosterRow" data-id="${esc(p.id)}">${p.photo
       ? '<button type="button" class="thumb" title="Photo and alignment" data-thumb></button>'
@@ -185,6 +195,12 @@ export function initTeamBuilder({libraryDoc, liveDoc, statsDoc, change, cleanTea
     };
   }
   byId('bBacking').onchange = () => { draft.logoBacking = byId('bBacking').checked; setDirty(); };
+  byId('bTeamSport').replaceChildren(...TEAM_SPORTS.map(([value, label]) => new Option(label, value)));
+  byId('bGender').replaceChildren(...GENDERS.map(([value, label]) => new Option(value ? label : '—', value)));
+  byId('bLevel').replaceChildren(...LEVELS.map(([value, label]) => new Option(label, value)));
+  for (const [id, key] of [['bTeamSport', 'sport'], ['bGender', 'gender'], ['bLevel', 'level']]) {
+    byId(id).onchange = () => { draft[key] = byId(id).value; setDirty(); renderPreview(); renderRoster(); };
+  }
   byId('bLogo').onchange = async event => {
     try {
       draft.logo = await readImage(event.target.files[0], {maxWidth: 256, maxHeight: 256});
@@ -228,19 +244,30 @@ export function initTeamBuilder({libraryDoc, liveDoc, statsDoc, change, cleanTea
 
   // ── Save, delete, use ──
   async function save() {
-    const team = cleanTeam(draft);
+    const team = {...cleanTeam(draft), ...squadOf(draft)};
     if (!draft.name.trim()) { toast('Give the team a name first.', 'error'); return null; }
-    if (teams().some(t => t.id !== draft.id && sameName(t.name, team.name))) { toast(`There's already a team named ${team.name}.`, 'error'); return null; }
+    if (teams().some(t => t.id !== draft.id && sameSquad(t, team))) {
+      toast(`There's already a ${teamLabel(team)} team. Change its sport, boys/girls or level to save another.`, 'error');
+      return null;
+    }
+    const keep = rosterSports(team);
+    const dropped = SPORTS.filter(s => !keep.includes(s) && draft.rosters[s].length);
+    if (dropped.length && !await confirmBox(`Remove the ${dropped.join(' and ')} roster?`,
+      `This team is now ${teamTag(team).toLowerCase() || 'one sport'}, so it only keeps a ${keep.map(s => (team.sport === 'flag' ? 'flag football' : s)).join(' and ')} roster.`, 'Remove and save')) return null;
     const id = draft.id || uid();
     const oldName = savedName;
-    const rosters = Object.fromEntries(SPORTS.map(s => [s, draft.rosters[s].filter(p => p.name.trim() || p.num.trim())
-      .map(p => ({...p, name: p.name.trim().slice(0, 40) || 'Player', num: p.num.trim()}))]));
+    const rosters = Object.fromEntries(SPORTS.map(s => [s, keep.includes(s) ? draft.rosters[s].filter(p => p.name.trim() || p.num.trim())
+      .map(p => ({...p, name: p.name.trim().slice(0, 40) || 'Player', num: p.num.trim()})) : []]));
     const ok = await libraryDoc.commit(lib => {
       const existing = lib.teams.find(t => t.id === id);
       if (existing) Object.assign(existing, team); else lib.teams.push({id, ...team});
-      lib.teams.sort((a, b) => a.name.localeCompare(b.name));
-      lib.rosters = (lib.rosters || []).filter(r => !(sameName(r.name, team.name) || (oldName && sameName(r.name, oldName))));
-      for (const s of SPORTS) if (rosters[s].length) lib.rosters.push({id: uid(), name: team.name, sport: s, players: rosters[s]});
+      sortTeams(lib.teams);
+      // This team's rosters (linked by id, or older ones saved under its name
+      // when it's the only team with that name) are replaced.
+      const others = lib.teams.filter(t => t.id !== id);
+      const legacyMine = r => !r.teamId && [team.name, oldName].some(n => n && sameName(r.name, n)) && !others.some(t => sameName(t.name, r.name));
+      lib.rosters = (lib.rosters || []).filter(r => !(r.teamId === id || legacyMine(r)));
+      for (const s of SPORTS) if (rosters[s].length) lib.rosters.push({id: uid(), teamId: id, name: team.name, sport: s, players: rosters[s]});
     }).catch(error => { fail(error); return false; });
     if (!ok) return null;
     draft.id = id;
@@ -251,17 +278,21 @@ export function initTeamBuilder({libraryDoc, liveDoc, statsDoc, change, cleanTea
     renderPreview();
     renderRoster();
     renderList();
-    toast(`${team.name} saved.${await updateGame(team, rosters, oldName)}`);
+    toast(`${teamLabel(team)} saved.${await updateGame(id, team, rosters, oldName)}`);
     return teams().find(t => t.id === id);
   }
 
   // If this team is in today's game, the scorebug and stat keeper pick up the change.
-  async function updateGame(team, rosters, oldName) {
+  async function updateGame(id, team, rosters, oldName) {
     const notes = [];
+    const shared = teams().filter(t => t.id !== id && [team.name, oldName].some(n => n && sameName(t.name, n))).length > 0;
     for (const side of [0, 1]) {
       const onBug = liveDoc.doc?.teams[side];
-      if (!onBug || !(sameName(onBug.name, team.name) || (oldName && sameName(onBug.name, oldName)))) continue;
-      await change(d => { d.teams[side] = cleanTeam({...d.teams[side], ...team}); });
+      if (!onBug) continue;
+      // The side loaded from this team, or (older games) the same name when no other team shares it.
+      const mine = onBug.libId ? onBug.libId === id : !shared && [team.name, oldName].some(n => n && sameName(onBug.name, n));
+      if (!mine) continue;
+      await change(d => { d.teams[side] = cleanTeam({...d.teams[side], ...team, libId: id}); });
       const stats = statsDoc.doc;
       if (!stats) continue;
       if (stats.events.some(e => e.team === side)) notes.push(`The stat keeper roster wasn't changed because plays are logged for that side.`);
@@ -275,14 +306,24 @@ export function initTeamBuilder({libraryDoc, liveDoc, statsDoc, change, cleanTea
 
   byId('bForm').onsubmit = event => { event.preventDefault(); save(); };
   byId('bNew').onclick = async () => { if (await okToLeave()) open(blank()); };
+  // Same school, colors and logo; pick the other sport, boys/girls or level, then add its roster.
+  byId('bDuplicate').onclick = async () => {
+    if (!draft?.id || !await okToLeave()) return;
+    const {id, rosters, ...info} = copy(draft);
+    open({...blank(), ...info, gender: info.gender === 'boys' ? 'girls' : info.gender === 'girls' ? 'boys' : info.gender, id: null});
+    setDirty();
+    toast('New team with the same name, colors and logo. Set its sport, boys/girls or level, add its roster, then Save team.');
+  };
   byId('bSearch').oninput = renderList;
   byId('bDelete').onclick = async () => {
-    if (!draft?.id || !await confirmBox(`Delete ${savedName}?`, 'This removes the saved team and its rosters. A team already on the scorebug stays there.', 'Delete')) return;
+    const label = teamLabel(teams().find(t => t.id === draft?.id) || draft || {});
+    if (!draft?.id || !await confirmBox(`Delete ${label}?`, 'This removes the saved team and its rosters. A team already on the scorebug stays there.', 'Delete')) return;
     const id = draft.id;
     const name = savedName;
     const ok = await libraryDoc.commit(lib => {
       lib.teams = lib.teams.filter(t => t.id !== id);
-      lib.rosters = (lib.rosters || []).filter(r => !sameName(r.name, name));
+      const shared = lib.teams.some(t => sameName(t.name, name));
+      lib.rosters = (lib.rosters || []).filter(r => !(r.teamId === id || (!r.teamId && !shared && sameName(r.name, name))));
     }).catch(error => { fail(error); return false; });
     if (!ok) return;
     draft = null;
@@ -290,7 +331,7 @@ export function initTeamBuilder({libraryDoc, liveDoc, statsDoc, change, cleanTea
     byId('bForm').hidden = true;
     byId('bEmpty').hidden = false;
     renderList();
-    toast(`${name} deleted`);
+    toast(`${label} deleted`);
   };
   $$('#bForm [data-use]').forEach(b => {
     b.onclick = async () => {

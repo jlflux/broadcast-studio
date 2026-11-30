@@ -33,10 +33,6 @@ export function sheetPlayers(side, {stats, rosters}) {
   return byNumber(list);
 }
 
-export function rosterFor(name, library) {
-  return (library?.rosters || []).find(r => r.sport === 'basketball' && sameName(r.name, name)) || null;
-}
-
 export const hasSeason = p => Boolean(p.season && SEASON_KEYS.some(key => String(p.season[key] ?? '').trim() !== ''));
 
 // Season-table rows for one side: players with season stats, best scorers first.

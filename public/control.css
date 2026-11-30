@@ -108,6 +108,7 @@ body.wideTab .workspace>aside{display:none}
 .bTeam[aria-current="true"]{border-color:var(--amber);background:#2a250f}
 .bTeam img,.bTeam .swatch{width:28px;height:28px;object-fit:contain;flex:0 0 auto;margin:0;border-radius:5px}
 .bTeam span{flex:1;min-width:0}
+.bTeam .bTag{font-style:normal;font-weight:600;color:var(--sub);font-size:12.5px;margin-left:2px}
 .bTeam strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bTeam small{color:var(--sub);font-size:11.5px}
 #bForm header h2 .muted{font-size:13px;font-weight:600}

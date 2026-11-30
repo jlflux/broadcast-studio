@@ -12,6 +12,7 @@ import {ENCODINGS, FIELDS, SerialReader, decodeRaw, interpret, parseHex} from '.
 import {roleOf} from './feed.js';
 import {coverAt, fullUp, newTransition} from './transitions.js';
 import {LOWER_KINDS} from './full-layer.js';
+import {linkRosters, playsSport, rosterFor, savedTeamFor, sortTeams, teamLabel} from './teams.js';
 import {CLOCK_LABEL, FULL_KINDS, LINEUP_MAX, autoKicker, defaultFullDrafts, keysFull, leadersFull, lineupFull, matchupFull, statsFull} from './fullscreens.js';
 import {ObsLink} from './obs.js';
 
@@ -741,7 +742,7 @@ async function switchStatsSport(sport) {
   switchingStats = true;
   try {
     const fresh = defaultStats();
-    const rosters = [0, 1].map(side => copy(savedRoster(L().teams[side].name, sport)?.players || []));
+    const rosters = [0, 1].map(side => copy(savedRoster(L().teams[side], sport)?.players || []));
     await statsDoc.commit(s => {
       Object.assign(s, {...fresh, sport, autoSend: s.autoSend});
       rosters.forEach((players, side) => { s.teams[side].players = players; });
@@ -989,7 +990,7 @@ function fsRoster(side) {
   const sport = L().sport;
   const stats = statsDoc.doc;
   if (stats && stats.sport === sport && stats.teams[side]?.players.length) return stats.teams[side].players;
-  return savedRoster(L().teams[side].name, sport)?.players || [];
+  return savedRoster(L().teams[side], sport)?.players || [];
 }
 const fsLineupSide = () => (fsDrafts.lineup.side === 1 ? 1 : 0);
 const fsPickKey = () => `${L().sport}:${fsLineupSide()}`;
@@ -1441,31 +1442,35 @@ function renderTeamEditors(fromLive = true) {
 }
 function cleanTeam(t) {
   return {name: t.name.trim().slice(0, 60) || 'Team', short: (t.short.trim() || t.name.slice(0, 3)).toUpperCase().slice(0, 5), rank: String(t.rank || '').trim().slice(0, 3),
-    record: String(t.record || '').trim().slice(0, 12), color: hexColor(t.color) || '#323a46', accent: hexColor(t.accent) || '#323a46', logo: t.logo || '', logoBacking: Boolean(t.logoBacking)};
+    record: String(t.record || '').trim().slice(0, 12), color: hexColor(t.color) || '#323a46', accent: hexColor(t.accent) || '#323a46', logo: t.logo || '', logoBacking: Boolean(t.logoBacking),
+    // Which saved team this side was loaded from (several teams can share a school name).
+    ...(t.libId ? {libId: String(t.libId).slice(0, 40)} : {})};
 }
 byId('teamForm').onsubmit = async event => {
   event.preventDefault();
-  const before = L().teams.map(t => t.name);
-  const ok = await change(d => { d.teams = teamDrafts.map(cleanTeam); });
+  const before = copy(L().teams);
+  // A side renamed by hand is no longer the saved team it was loaded from.
+  const ok = await change(d => { d.teams = teamDrafts.map((t, i) => cleanTeam(sameName(t.name, before[i].name) ? t : {...t, libId: ''})); });
   if (!ok) return;
   teamsDirty = false;
   renderTeamEditors();
   const notes = [];
   for (const side of [0, 1]) {
-    const name = L().teams[side].name;
-    if (sameName(name, before[side])) continue; // only a side that got a different team
-    try { notes.push(rosterMessage(await switchRoster(side, name, before[side]), name, side)); } catch (error) { fail(error); }
+    const team = L().teams[side];
+    if (sameName(team.name, before[side].name)) continue; // only a side that got a different team
+    try { notes.push(rosterMessage(await switchRoster(side, team, before[side]), team, side)); } catch (error) { fail(error); }
   }
   toast(['Teams applied.', ...notes.filter(Boolean)].join(' '));
 };
 // ── Team profiles ──
-// A profile is a saved team (name, abbreviation, colors, logo, rank, record)
-// plus its saved roster for each sport. Rosters live in the library's roster
-// list, matched to the team by name, so rosters saved from the stat keeper
-// belong to the same profile.
+// A profile is a saved team (name, abbreviation, colors, logo, rank, record,
+// sport / boys or girls / level) plus its saved roster. Rosters live in the
+// library's roster list, linked to the team by id (see teams.js), so rosters
+// saved from the stat keeper belong to the same profile.
 const rosterSport = () => statsDoc.doc?.sport || L().sport;
 const sameName = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
-const savedRoster = (name, sport = rosterSport()) => (libraryDoc.doc?.rosters || []).find(r => r.sport === sport && sameName(r.name, name));
+// The saved roster for a scorebug side (its live team object).
+const savedRoster = (liveTeam, sport = rosterSport()) => rosterFor(libraryDoc.doc, savedTeamFor(libraryDoc.doc, liveTeam, sport), sport);
 function profileNote(i) {
   const players = statsDoc.doc?.teams[i]?.players.length || 0;
   const sport = rosterSport();
@@ -1478,10 +1483,12 @@ function profileNote(i) {
 // the new team's saved roster for this sport, or an empty roster if it has
 // none. Asks first if plays are already logged for that side.
 // Returns 'loaded' | 'cleared' | 'kept' | 'same'.
-async function switchRoster(side, name, previousName) {
+async function switchRoster(side, team, previous) {
   const current = statsDoc.doc?.teams[side]?.players || [];
-  if (sameName(name, previousName) && current.length) return 'same'; // same team: keep any unsaved roster edits
-  const roster = savedRoster(name);
+  const same = team.libId || previous?.libId ? team.libId === previous?.libId : sameName(team.name, previous?.name);
+  if (same && current.length) return 'same'; // same team: keep any unsaved roster edits
+  const name = teamLabel(savedTeamFor(libraryDoc.doc, team, rosterSport()) || team);
+  const roster = savedRoster(team);
   if (!roster && !current.length) return 'cleared';
   if (statsDoc.doc.events.some(e => e.team === side)) {
     const ok = await confirmBox(roster ? `Load ${name}'s roster?` : `Clear the ${side ? 'right' : 'left'} roster?`,
@@ -1492,8 +1499,9 @@ async function switchRoster(side, name, previousName) {
   await statsDoc.commit(s => { s.teams[side].players = roster ? copy(roster.players) : []; });
   return roster ? 'loaded' : 'cleared';
 }
-function rosterMessage(result, name, side) {
-  const roster = savedRoster(name);
+function rosterMessage(result, team, side) {
+  const roster = savedRoster(team);
+  const name = teamLabel(savedTeamFor(libraryDoc.doc, team, rosterSport()) || team);
   if (result === 'loaded') return `${name}'s ${roster.players.length}-player ${rosterSport()} roster is in the stat keeper`;
   if (result === 'cleared') return `No saved ${rosterSport()} roster for ${name}, so the ${side ? 'right' : 'left'} roster is empty`;
   if (result === 'kept') return `Roster on the ${side ? 'right' : 'left'} left as it was`;
@@ -1503,14 +1511,15 @@ function rosterMessage(result, name, side) {
 // "Today's game": pick a saved team for each side and load everything at once.
 function renderGamePicker() {
   if (!liveDoc.ready) return;
-  const teams = libraryDoc.doc?.teams || [];
-  const entries = teams.length ? teams.map(t => [t.id, t.name]) : [['', 'No saved teams yet']];
+  // Only teams that play the scorebug's sport (and "all sports" teams).
+  const teams = (libraryDoc.doc?.teams || []).filter(t => playsSport(t, L().sport));
+  const entries = teams.length ? teams.map(t => [t.id, teamLabel(t)]) : [['', `No saved ${L().sport} teams yet`]];
   [0, 1].forEach(side => {
     const select = byId('gsTeam' + side);
-    const onBug = teams.find(t => sameName(t.name, L().teams[side].name));
+    const onBug = savedTeamFor(libraryDoc.doc, L().teams[side], L().sport);
     const keep = select.dataset.picked && teams.some(t => t.id === select.dataset.picked) ? select.dataset.picked : onBug?.id;
     options(select, entries, keep ?? entries[0][0]);
-    byId('gsNote' + side).textContent = onBug ? `On the scorebug: ${onBug.name}` : `On the scorebug: ${L().teams[side].name} (not a saved team)`;
+    byId('gsNote' + side).textContent = onBug ? `On the scorebug: ${teamLabel(onBug)}` : `On the scorebug: ${L().teams[side].name} (not a saved team)`;
   });
   byId('gsLoad').disabled = !teams.length;
 }
@@ -1526,34 +1535,42 @@ byId('gsLoad').onclick = async () => {
 byId('gsBuilder').onclick = () => setTab('builder');
 
 async function loadProfile(side, saved) {
-  const {id, ...team} = saved;
-  const previousName = L().teams[side].name;
-  const ok = await change(d => { d.teams[side] = cleanTeam({...d.teams[side], ...team}); });
+  const {id, sport, gender, level, ...team} = saved;
+  const previous = copy(L().teams[side]);
+  const ok = await change(d => { d.teams[side] = cleanTeam({...d.teams[side], ...team, libId: id}); });
   if (!ok) return;
   let result = 'kept';
-  try { result = await switchRoster(side, saved.name, previousName); } catch (error) { fail(error); }
-  toast([`${saved.name} is on the ${side ? 'right' : 'left'}.`, rosterMessage(result, saved.name, side)].filter(Boolean).join(' '));
+  try { result = await switchRoster(side, L().teams[side], previous); } catch (error) { fail(error); }
+  toast([`${teamLabel(saved)} is on the ${side ? 'right' : 'left'}.`, rosterMessage(result, L().teams[side], side)].filter(Boolean).join(' '));
   if (teamsDirty) { teamDrafts[side] = copy(L().teams[side]); renderTeamEditors(false); }
   else { teamsKey = ''; renderTeamEditors(); }
   renderLibrary();
 }
 
 function saveTeamToLibrary(t, side) {
-  const team = cleanTeam(t);
+  const {libId, ...team} = cleanTeam(t);
   const sport = rosterSport();
   const players = statsDoc.doc?.teams[side]?.players || [];
+  let saved = null;
   libraryDoc.commit(lib => {
-    const existing = lib.teams.find(x => sameName(x.name, team.name));
+    // The saved team this side came from, else one with this name that plays this sport, else a new one.
+    let existing = libId && lib.teams.find(x => x.id === libId);
+    if (!existing) existing = savedTeamFor(lib, {name: team.name}, sport);
+    if (existing && !playsSport(existing, sport)) existing = null;
     if (existing) Object.assign(existing, team);
-    else lib.teams.push({id: uid(), ...team});
-    lib.teams.sort((a, b) => a.name.localeCompare(b.name));
+    else { existing = {id: uid(), ...team, ...(lib.teams.some(x => sameName(x.name, team.name)) ? {sport} : {})}; lib.teams.push(existing); }
+    sortTeams(lib.teams);
+    saved = existing;
     if (players.length) {
       lib.rosters = lib.rosters || [];
-      const roster = lib.rosters.find(r => r.sport === sport && sameName(r.name, team.name));
-      if (roster) { roster.players = copy(players); roster.name = team.name; }
-      else lib.rosters.push({id: uid(), name: team.name, sport, players: copy(players)});
+      const roster = rosterFor(lib, existing, sport);
+      if (roster) Object.assign(roster, {players: copy(players), name: team.name, teamId: existing.id});
+      else lib.rosters.push({id: uid(), teamId: existing.id, name: team.name, sport, players: copy(players)});
     }
-  }).then(() => toast(players.length ? `${team.name} saved with its ${players.length}-player ${sport} roster` : `${team.name} saved (no ${sport} roster on this side yet)`)).catch(fail);
+  }).then(async () => {
+    if (saved && L().teams[side].libId !== saved.id) await change(d => { d.teams[side] = cleanTeam({...d.teams[side], libId: saved.id}); });
+    toast(players.length ? `${teamLabel(saved)} saved with its ${players.length}-player ${sport} roster` : `${teamLabel(saved)} saved (no ${sport} roster on this side yet)`);
+  }).catch(fail);
 }
 byId('swapTeams').onclick = async () => {
   const swapPair = list => [list[1], list[0]];
@@ -1949,6 +1966,8 @@ byId('signOut').onclick = signOut;
     await Promise.all([liveDoc.start(), tickerDoc.start(), libraryDoc.start(), statsDoc.start()]);
     if (!liveDoc.ready) throw new Error('Could not load the game. Check the database connection and reload.');
     byId('app').hidden = false;
+    // Older rosters were matched to teams by name; link them to their team once.
+    if (libraryDoc.ready && linkRosters(copy(libraryDoc.doc))) libraryDoc.commit(lib => linkRosters(lib) || false).catch(fail);
     builder = initTeamBuilder({libraryDoc, liveDoc, statsDoc, change, cleanTeam, confirmBox, fail, loadProfile, photoData});
     setTab(local.get('tab', 'live'));
     const url = overlayUrl(overlayKey);

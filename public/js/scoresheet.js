@@ -10,7 +10,10 @@
 // /scoresheet#key=<overlay key>, that updates as the game goes.
 import {$$, byId, Doc, esc, getSession, onConnection, readable, setText, shade, toast, validImage} from './common.js';
 import {lineScore, score as statsScore, teamFouls} from './stats-engine.js';
-import {SEASON, gameLines, matchSeason, parseSeasonTable, rosterFor, runningTotals, seasonRows, sheetPlayers, threeMarks} from './scoresheet-data.js';
+import {SEASON, gameLines, matchSeason, parseSeasonTable, runningTotals, seasonRows, sheetPlayers, threeMarks} from './scoresheet-data.js';
+import {rosterFor, savedTeamFor} from './teams.js';
+// The saved basketball roster for a scorebug side.
+const rosterForSide = (library, liveTeam) => rosterFor(library, savedTeamFor(library, liveTeam, 'basketball'), 'basketball');
 
 const PAPER = {letter: {w: 8.5, h: 11}, legal: {w: 8.5, h: 14}, tabloid: {w: 11, h: 17}};
 const viewKey = new URLSearchParams(location.hash.slice(1)).get('key') || '';
@@ -34,7 +37,7 @@ const statsDoc = viewer ? null : new Doc('stats', {onChange: () => refresh(), in
 function refresh() {
   if (viewer || !libraryDoc.ready || !liveDoc.ready || !statsDoc.ready) return;
   const live = liveDoc.doc;
-  data = {live, stats: statsDoc.doc, rosters: live.teams.map(t => rosterFor(t.name, libraryDoc.doc))};
+  data = {live, stats: statsDoc.doc, rosters: live.teams.map(t => rosterForSide(libraryDoc.doc, t))};
   render();
 }
 
@@ -284,9 +287,9 @@ byId('edSide').onclick = event => {
   renderEditor(true);
 };
 function saveSeason(side, updates, clear = false) {
-  const name = data.live.teams[side].name;
+  const liveTeam = data.live.teams[side];
   return libraryDoc.commit(lib => {
-    const roster = (lib.rosters || []).find(r => r.sport === 'basketball' && r.name.trim().toLowerCase() === name.trim().toLowerCase());
+    const roster = rosterForSide(lib, liveTeam);
     if (!roster) return false;
     if (clear) { roster.players.forEach(p => { delete p.season; }); return; }
     for (const {id, fields} of updates) {
