@@ -58,7 +58,7 @@ export function createStatEntry({statsDoc, liveDoc, els, fallbackPeriod = () => 
     try {
       await statsDoc.commit(s => { s.events.push(...stamped); if (!s.startedAt) s.startedAt = Date.now(); });
       const pts = stamped.reduce((n, e) => n + points(S().sport, e), 0);
-      toast(describe(S().sport, stamped[0], S()) + (pts ? `  (+${pts})` : ''));
+      toast(playText(stamped[0]) + (pts ? `  (+${pts})` : ''));
       selected = null;
       render();
       afterChange();
@@ -177,7 +177,11 @@ export function createStatEntry({statsDoc, liveDoc, els, fallbackPeriod = () => 
     ]],
   ];
 
+  // Assists can be turned off (stats doc `assists: false`) when there's no one
+  // to keep up with them: made shots then log in one tap.
+  const trackAssists = () => S().assists !== false;
   const assist = async three => {
+    if (!trackAssists()) { addEvents({type: 'fg', ...sel(), three, made: true}); return; }
     const v = await ask(`Made ${three ? '3' : '2'} · assist?`, [{kind: 'players', key: 'ast', team: selected.team, exclude: selected.id, label: 'Assisted by', none: 'No assist'}], {autoSubmit: true});
     if (v) addEvents({type: 'fg', ...sel(), three, made: true, ast: v.ast});
   };
@@ -200,7 +204,11 @@ export function createStatEntry({statsDoc, liveDoc, els, fallbackPeriod = () => 
   }
   const teamActions = {
     football: [['Safety +2', team => addEvents({type: 'safety', team, player: null})], ['± Score', adjust]],
-    basketball: [['Team rebound', team => addEvents({type: 'reb', team, player: null, off: false})], ['Team turnover', team => addEvents({type: 'to', team, player: null})],
+    // Team shots (no player yet): score now, assign the shooter later from the plays list.
+    basketball: [['Team +2', team => addEvents({type: 'fg', team, player: null, three: false, made: true})],
+      ['Team +3', team => addEvents({type: 'fg', team, player: null, three: true, made: true})],
+      ['Team FT +1', team => addEvents({type: 'ft', team, player: null, made: true})],
+      ['Team rebound', team => addEvents({type: 'reb', team, player: null, off: false})], ['Team turnover', team => addEvents({type: 'to', team, player: null})],
       ['Team foul', team => addEvents({type: 'pf', team, player: null})], ['± Score', adjust]],
   };
 
@@ -226,10 +234,48 @@ export function createStatEntry({statsDoc, liveDoc, els, fallbackPeriod = () => 
     label.classList.toggle('on', Boolean(pick));
     label.textContent = pick ? `${teamShort(selected.team)} · #${pick.num} ${pick.name}` : 'Tap a player, then an action';
     const groups = sport === 'football' ? FOOTBALL : BASKETBALL;
-    els.actions.innerHTML = groups.map(([group, actions], g) => `<div class="groupLabel">${esc(group)}</div>${actions.map(([name, cls], a) => `<button type="button" class="${cls}" data-g="${g}" data-a="${a}" ${pick ? '' : 'disabled'}>${esc(name)}</button>`).join('')}`).join('');
+    els.actions.innerHTML = (sport === 'basketball' ? `<label class="check assistToggle" title="Off: made shots log in one tap, with no assist question"><input type="checkbox" data-assists ${trackAssists() ? 'checked' : ''}> Ask for assists</label>` : '') +
+      groups.map(([group, actions], g) => `<div class="groupLabel">${esc(group)}</div>${actions.map(([name, cls], a) => `<button type="button" class="${cls}" data-g="${g}" data-a="${a}" ${pick ? '' : 'disabled'}>${esc(name)}</button>`).join('')}`).join('');
     $$('[data-a]', els.actions).forEach(b => { b.onclick = () => { if (need()) groups[Number(b.dataset.g)][1][Number(b.dataset.a)][2](); }; });
+    const toggle = $('[data-assists]', els.actions);
+    if (toggle) toggle.onchange = () => statsDoc.commit(s => { s.assists = toggle.checked; }).then(() => render()).catch(fail);
     const recent = S().events.slice(-5).reverse();
-    els.recent.innerHTML = recent.length ? '<span class="label">Last plays</span>' + recent.map(e => `<div><span>${esc(e.period || '')}</span><b>${esc(describe(sport, e, S()))}</b></div>`).join('') : '';
+    els.recent.innerHTML = recent.length ? '<span class="label">Last plays</span>' + recent.map(e => `<div><span>${esc(e.period || '')}</span><b>${esc(playText(e))}</b>${
+      assignable(e) && !e.player ? `<button type="button" class="assignBtn" data-assign="${esc(e.id)}">Assign player</button>` : ''}</div>`).join('') : '';
+    $$('[data-assign]', els.recent).forEach(b => { b.onclick = () => assignPlay(b.dataset.assign); });
+  }
+
+  // Assign (or change) the player on a basketball play after the fact: a team
+  // +2 logged in a hurry, a team rebound, a foul. Points and team totals don't
+  // change, so the scorebug doesn't need an update.
+  const ASSIGNABLE = ['fg', 'ft', 'reb', 'stl', 'blk', 'to', 'pf'];
+  // "Team makes jumper" → "HW makes jumper", so team plays say whose they are.
+  const playText = e => {
+    const text = describe(S().sport, e, S());
+    return e.player ? text : text.replace(/^Team\b/, teamShort(e.team)).replace(/^Foul on Team\b/, `Foul on ${teamShort(e.team)}`);
+  };
+  const assignable = e => S().sport === 'basketball' && ASSIGNABLE.includes(e.type);
+  async function assignPlay(id) {
+    const event = S().events.find(e => e.id === id);
+    if (!event || !assignable(event)) return;
+    const madeShot = event.type === 'fg' && event.made;
+    const fields = [{kind: 'players', key: 'player', team: event.team, label: `${teamName(event.team)} player`, none: 'Team (no player)', value: event.player ?? null}];
+    if (madeShot && (trackAssists() || event.ast)) fields.push({kind: 'players', key: 'ast', team: event.team, label: 'Assisted by', none: 'No assist', value: event.ast ?? null});
+    const v = await ask(`Assign: ${playText(event)}`, fields, {autoSubmit: fields.length === 1});
+    if (!v) return;
+    if (v.ast && v.ast === v.player) v.ast = null;
+    try {
+      await statsDoc.commit(s => {
+        const e = s.events.find(x => x.id === id);
+        if (!e) return false;
+        e.player = v.player;
+        if ('ast' in v) { if (v.ast) e.ast = v.ast; else delete e.ast; }
+      });
+      const updated = S().events.find(e => e.id === id);
+      if (updated) toast('Updated: ' + describe(S().sport, updated, S()));
+      render();
+      afterChange();
+    } catch (error) { fail(error); }
   }
 
   async function undo() {
@@ -252,5 +298,5 @@ export function createStatEntry({statsDoc, liveDoc, els, fallbackPeriod = () => 
     });
   }
 
-  return {render, undo, sendToBug, linked, get sending() { return sending; }};
+  return {render, undo, sendToBug, linked, assignPlay, assignable, get sending() { return sending; }};
 }

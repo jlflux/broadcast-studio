@@ -283,7 +283,8 @@ byId('exportCsv').onclick = () => download(`box-score-${S().sport}-${new Date().
 
 // ── Play-by-play ────────────────────────────────────────────────────────────
 function renderPbp() {
-  renderPlays(byId('pbp'), S(), teamViews, id => statsDoc.commit(st => { st.events = st.events.filter(e => e.id !== id); }).then(() => sendToBug()).catch(fail));
+  renderPlays(byId('pbp'), S(), teamViews, id => statsDoc.commit(st => { st.events = st.events.filter(e => e.id !== id); }).then(() => sendToBug()).catch(fail),
+    id => entry.assignPlay(id), e => entry.assignable(e));
 }
 
 // ── Render + startup ────────────────────────────────────────────────────────

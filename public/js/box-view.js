@@ -73,14 +73,18 @@ export function boxCsv(stats, teams) {
 }
 
 // Newest first. onDelete(playId) adds a delete button to each play.
-export function renderPlays(container, stats, teams, onDelete) {
+// onAssign(id): optional. Plays it applies to (canAssign) get an "Assign
+// player" button when they have no player, and "Change" when they do.
+export function renderPlays(container, stats, teams, onDelete, onAssign = null, canAssign = () => false) {
   const sport = stats.sport;
   const events = [...stats.events].reverse();
   if (!events.length) { container.innerHTML = '<p class="muted">No plays yet.</p>'; return; }
   container.innerHTML = events.map(e => {
     const pts = points(sport, e);
     return `<div class="pbpRow"><span class="t">${esc(e.period || '')}${e.clock != null ? ' ' + clockText(e.clock, sport === 'basketball') : ''}</span><span><span class="swatch" style="--c:${esc(teams.color(e.team))}"></span>${esc(teams.short(e.team))}${pts ? ` <span class="pts">+${pts}</span>` : ''}</span>
-      <span>${esc(describe(sport, e, stats))}</span><button type="button" class="ghost" data-del="${esc(e.id)}" aria-label="Delete play">✕</button></div>`;
+      <span>${esc(describe(sport, e, stats))}</span><span class="pbpBtns">${onAssign && canAssign(e)
+        ? `<button type="button" class="${e.player ? 'ghost' : 'assignBtn'}" data-assign="${esc(e.id)}">${e.player ? 'Change' : 'Assign player'}</button>` : ''}<button type="button" class="ghost" data-del="${esc(e.id)}" aria-label="Delete play">✕</button></span></div>`;
   }).join('');
   $$('[data-del]', container).forEach(b => { b.onclick = () => onDelete(b.dataset.del); });
+  if (onAssign) $$('[data-assign]', container).forEach(b => { b.onclick = () => onAssign(b.dataset.assign); });
 }
