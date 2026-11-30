@@ -5,7 +5,6 @@
 #statsSync .muted{color:#ffd77a}
 .workspace{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(320px,1fr);gap:14px;padding-bottom:24px;align-items:start}
 .workspace>*{min-width:0}
-aside{position:sticky;top:78px}
 body.football .hoops,body.basketball .football{display:none!important}
 .teamCard{border-top:4px solid var(--team-color,#7d8ea6);margin-bottom:12px}
 .teamCard h3{font:800 20px/1.1 "Barlow Condensed",sans-serif;text-transform:uppercase;letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -59,7 +58,7 @@ legend{font-size:12px;color:#c1cddb;padding:0 4px}
 #serMap input,#serMap select{min-height:30px!important;padding:3px 6px!important}
 #serMap td:nth-child(2) input,#serMap td:nth-child(3) input{width:70px}
 #serMap .dec{font:12px ui-monospace,monospace;color:#ffd77a}
-@media(max-width:960px){.workspace{grid-template-columns:1fr}aside{position:static;order:-1}.keys{display:none}}
+@media(max-width:960px){.workspace{grid-template-columns:1fr}}
 .card>header .row select,.card>header .row input{width:auto!important}
 /* Stat graphics tab */
 .frameTag{position:absolute;top:8px;left:8px;font-size:10px;font-weight:800;letter-spacing:.08em;background:#1f6f3d;color:#fff;border-radius:4px;padding:2px 6px}
@@ -124,16 +123,9 @@ button.thumb{padding:0;min-height:0;border-style:solid}
 .photoSquare img{width:100%;height:100%;object-fit:cover;display:block}
 @media(max-width:900px){.builder{grid-template-columns:1fr}.builderList{position:static;max-height:none}}
 
-/* Live tab: one game screen. Program monitor becomes a strip across the top. */
+/* ── Live tab: team | game | team, rosters and stat pad under them ────────── */
 body.liveTab .workspace{grid-template-columns:minmax(0,1fr)}
-body.liveTab aside{position:static;order:-1;display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:14px;align-items:start}
-body.liveTab aside>.card{margin-bottom:0}
-body.liveTab .monitor{display:grid;grid-template-columns:340px minmax(0,1fr);column-gap:18px;align-items:start}
-body.liveTab .monitor>header{grid-column:1/-1}
-body.liveTab .monitor>.monitorFrame{grid-column:1;grid-row:2/span 4}
-body.liveTab .monitor>:not(header):not(.monitorFrame){grid-column:2}
-body.liveTab .monitor>.between{margin-top:0!important}
-.gameGrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(380px,1.15fr) minmax(0,1fr);gap:12px;align-items:start;margin-top:14px}
+.gameGrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(400px,1.15fr) minmax(0,1fr);gap:12px;align-items:start;margin-top:12px}
 .gameSide{display:grid;gap:10px;min-width:0}
 .gameSide .card{margin-bottom:0}
 .gameMid{display:grid;gap:12px;min-width:0}
@@ -143,40 +135,107 @@ body.liveTab .monitor>.between{margin-top:0!important}
 .gamePad .mismatch{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:#3a3214;border:1px solid #806416;color:#ffd77a;border-radius:8px;padding:6px 8px 6px 12px;margin-bottom:8px}
 .gameSide .side{border-top-width:4px}
 .gameSide .players{grid-template-columns:repeat(auto-fill,minmax(118px,1fr))}
-@media(max-width:1200px){.gameGrid{grid-template-columns:1fr 1fr}.gameMid{grid-column:1/-1;grid-row:1}}
-@media(max-width:1100px){body.liveTab aside{grid-template-columns:1fr}body.liveTab .keys{display:none}}
-@media(max-width:700px){.gameGrid{grid-template-columns:1fr}body.liveTab .monitor{grid-template-columns:1fr}body.liveTab .monitor>*{grid-column:1!important;grid-row:auto!important}}
-/* Live tab, compact: clock on top of the middle, tighter stat pad and monitor strip */
-body.liveTab .monitor{grid-template-columns:300px minmax(0,1fr)}
-body.liveTab .monitor .onAirLine{margin-top:6px;padding-top:6px}
-body.liveTab .monitor>header{margin-bottom:6px}
-body.liveTab aside{grid-template-columns:minmax(0,1fr) 260px}
 .gamePad .actions button{min-height:42px;font-size:15px}
 .gamePad .selected{min-height:36px;padding:6px;margin-bottom:8px}
 .gamePad .recent{margin-top:8px}
-.gameMid .sitPick .segmented button{padding:0 9px}
-.gameMid .sitPick>.label{min-width:0;width:100%}
-body.liveTab .monitor{align-content:start;grid-template-rows:auto repeat(4,auto)}
-body.liveTab .monitor>.monitorFrame{grid-row:2/span 4;align-self:start}
-body.liveTab .monitor>.between{align-self:start}
-/* Team cards on the game screen: score row, points, then timeouts and fouls side by side */
+@media(max-width:1200px){.gameGrid{grid-template-columns:1fr 1fr}.gameMid{grid-column:1/-1;grid-row:1}}
+@media(max-width:700px){.gameGrid{grid-template-columns:1fr}}
+
+/* Game strip: period, game clock, shot/play clock, possession and status in one row */
+.gameStrip{display:grid;grid-template-columns:minmax(300px,1.1fr) minmax(220px,.85fr) minmax(220px,.85fr) minmax(300px,1.25fr);gap:12px;align-items:stretch;margin:12px 0 0}
+.gsPeriod{display:flex;flex-direction:column;gap:8px;min-width:0;justify-content:space-between}
+.gsPeriod .periodRow{display:grid;gap:6px}
+.gsPeriod #nextPeriod{min-height:28px;padding:0 10px;font-size:13px}
+.gsPeriod .segmented{display:flex;flex-wrap:nowrap}
+.gsPeriod .segmented button{flex:1 1 auto;min-width:0;padding:0 5px;min-height:34px;font-size:12.5px}
+.clockShow{gap:4px 14px;font-size:12.5px;color:var(--sub)}
+.gsClock{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-areas:"head head" "read btns" "set set";column-gap:12px;align-items:center;align-content:start}
+.gsClock>.between{grid-area:head}
+.gsClock>.between .label{margin:0}
+.gsClock>.readout{grid-area:read;font-size:46px;line-height:1.05}
+.gsClock>.row{grid-area:btns;justify-content:flex-end;gap:6px}
+.gsClock>.row .big{min-height:40px;padding:0 14px;font-size:16px}
+.gsClock>form{grid-area:set;margin-top:6px!important}
+.gsClock #linkAuxBox{font-size:12px}
+.gsSit{display:flex;flex-direction:column;gap:8px;min-width:0}
+.gsSit .sitPick>.label,.gsSit>div>.label{min-width:0;width:100%;margin:0 0 3px}
+.gsSit [style*="margin-top:12px"]{margin-top:0!important}
+.gsSit #statusButtons{margin-top:3px!important;gap:6px}
+.gsSit .segmented button{padding:0 10px}
+body.football .gameStrip{grid-template-columns:minmax(300px,1fr) minmax(220px,.8fr) minmax(220px,.8fr) minmax(360px,1.6fr)}
+@media(max-width:1250px){.gameStrip{grid-template-columns:1fr 1fr}}
+@media(max-width:700px){.gameStrip{grid-template-columns:1fr}}
+.liveOnly{display:none}
+/* The stat pad shows the score mismatch on Live; no need for it twice */
+body.liveTab.scoreStats #statsSync{display:none!important}
+body.liveTab .liveOnly{display:flex}
+#scoringMode button{min-height:32px;font-size:13px;padding:0 10px}
+body.scoreButtons .gameGrid{grid-template-columns:1fr 1fr}
+body.scoreButtons .gameMid{display:none}
+
+/* Team cards: score row, points, then timeouts and fouls side by side */
 .gameSide .teamCard{display:grid;grid-template-columns:1fr 1fr;column-gap:14px}
 .gameSide .teamCard>.between,.gameSide .teamCard>.scoreLine,.gameSide .teamCard>.pointButtons{grid-column:1/-1}
 .gameSide .teamCard .scoreLine{margin:0 0 6px}
 .gameSide .teamCard .scoreLine .readout{font-size:52px}
 .gameSide .teamCard .counter>span{font-size:12.5px}
 .gameSide .teamCard .counter button{width:30px;min-height:30px}
-/* Top strip on Live: program monitor (sized to its content), game situation, keyboard */
-aside .sitCard{display:none}
-body.liveTab aside .sitCard{display:block}
-body.liveTab aside{grid-template-columns:auto minmax(0,1fr) 230px}
-body.liveTab .monitor{grid-template-columns:300px 230px}
-body.liveTab .sitCard .sitPick{margin-bottom:6px}
-body.liveTab .sitCard .sitPick>.label{min-width:0;width:100%;margin-bottom:-2px}
-body.liveTab .sitCard .segmented button{padding:0 9px}
-body.liveTab .keys .keyList{gap:6px 10px}
-@media(max-width:1300px){body.liveTab aside{grid-template-columns:auto minmax(0,1fr)}body.liveTab .keys{display:none}}
-@media(max-width:1000px){body.liveTab aside{grid-template-columns:1fr}}
+
+/* Scoring mode. Stat keeper: rosters and the stat pad; point buttons become a
+   small "fix" row. Score buttons: big buttons, no rosters or pad. */
+body.scoreButtons .gameSide .side,body.scoreButtons .gamePad{display:none}
+body.scoreButtons .gameSide .teamCard .pointButtons button{min-height:58px;font-size:22px}
+body.scoreStats .gameSide .teamCard .pointButtons{display:flex;gap:6px;align-items:center}
+body.scoreStats .gameSide .teamCard .pointButtons::before{content:"Fix score";font-size:12px;color:var(--sub);margin-right:auto}
+body.scoreStats .gameSide .teamCard .pointButtons button{min-height:30px;padding:0 10px;font-size:13px;flex:none}
+body.scoreStats .gameSide .teamCard .pointButtons button[data-points="3"],body.scoreStats .gameSide .teamCard .pointButtons button[data-points="6"],body.scoreStats .gameSide .teamCard .pointButtons button[data-points="-2"]{display:none}
+
+/* Banner and Transition side by side under the game */
+.liveBottom{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:12px;margin-top:12px;align-items:start}
+.liveBottom>.card{margin-bottom:0}
+@media(max-width:1000px){.liveBottom{grid-template-columns:1fr}}
+
+/* ── Top: on-air chips, preview window, grouped tabs, menus ──────────────── */
+.onAirStrip{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-left:6px}
+.airChip{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 4px 0 10px;border:1px solid var(--line);border-radius:8px;background:var(--sub-card);color:var(--sub);font-size:13px;white-space:nowrap}
+.airChip .label{margin:0;font-size:10.5px;letter-spacing:.06em}
+.airChip strong{font-weight:600;max-width:150px;overflow:hidden;text-overflow:ellipsis}
+.airChip button{min-height:26px;height:26px;padding:0 8px;font-size:12px}
+.airChip:not(.on) strong{opacity:.55}
+.airChip:not(.on) button:not(#monitorTicker){display:none}
+.airChip:not(.on){padding-right:10px}
+.airChip.on{border-color:#b3261e;background:#3a1416;color:#ffd7d4}
+.airChip.on strong{color:#fff}
+
+/* Program monitor: docked on the right on Graphics and Setup pages; on Live
+   it's a small floating window you show with Preview. */
+aside{position:sticky;top:78px}
+body.liveTab aside{display:none}
+body.liveTab.showPreview aside{display:block;position:fixed;right:18px;bottom:18px;width:360px;z-index:40;top:auto}
+body.liveTab.showPreview aside .monitor{margin:0;box-shadow:0 18px 50px #000c;border-color:var(--line-hi)}
+aside .monitor>header .onair{margin-left:auto}
+aside #previewClose{order:3;min-height:26px;padding:0 8px;display:none}
+body.liveTab aside #previewClose{display:inline-flex}
+#previewToggle[aria-pressed="true"]{border-color:var(--amber);color:var(--amber)}
+
+nav.groups{margin-bottom:0}
+nav.subtabs{border-bottom:0;margin:6px 0 12px;gap:4px}
+nav.subtabs button{font-size:13.5px;padding:6px 12px;border-radius:7px;border:1px solid var(--line);background:var(--sub-card)}
+nav.subtabs button[aria-current="page"]{border-color:var(--amber);color:var(--amber);background:#2a250f}
+nav.subtabs button[aria-current="page"]::after{display:none}
+
+details.menu{position:relative}
+details.menu>summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;min-height:36px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--sub-card);color:var(--text);font-weight:600;font-size:14px;user-select:none}
+details.menu>summary::-webkit-details-marker{display:none}
+details.menu[open]>summary{border-color:var(--amber)}
+.popCard{position:absolute;right:0;top:calc(100% + 6px);z-index:60;background:var(--card);border:1px solid var(--line-hi);border-radius:10px;box-shadow:0 16px 40px #000b;padding:10px;min-width:240px}
+.menuList{display:grid;gap:2px;min-width:230px}
+.menuList a,.menuList button{display:block;text-align:left;padding:9px 10px;border-radius:7px;color:var(--text);text-decoration:none;font-size:14px;background:none;border:0;min-height:0;width:100%}
+.menuList a:hover,.menuList button:hover{background:var(--sub-card)}
+.keysPop .popCard{min-width:300px}
+.keysPop .popCard>header{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.keysPop .popCard h2{font-size:15px}
+.keysPop .keyList{display:grid;gap:6px}
 /* Saved banners */
 .savedBanner{--bn:var(--sub-card);--bn-ink:var(--text);background:var(--bn);color:var(--bn-ink);font-weight:800;text-transform:uppercase;letter-spacing:.03em;border-color:transparent}
 span.savedBanner{border-radius:6px;padding:4px 10px;font-size:12.5px;max-width:320px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
