@@ -219,6 +219,16 @@ function setClock(key, ms) {
   });
 }
 
+// ▲/▼ next to a clock: one second up or down, running or stopped, to match the scoreboard.
+function nudgeClock(key, by) {
+  changeGame(g => {
+    const now = serverNow();
+    const max = key === 'game' ? 60 * 60000 : 99000;
+    const ms = clamp(remaining(g[key], now) + by, 0, max);
+    g[key] = running(g[key], now) && ms > 0 ? {ms, end: now + ms} : {ms, end: 0};
+  });
+}
+
 function resetAux(kind) {
   changeGame((g, d) => {
     const now = serverNow();
@@ -467,6 +477,7 @@ byId('auxSet').onsubmit = event => {
   setClock('aux', clamp(Number(byId('auxInput').value), 0, 99) * 1000);
   byId('auxSet').reset();
 };
+$$('[data-nudge]').forEach(button => { button.onclick = () => nudgeClock(button.dataset.nudge, Number(button.dataset.by)); });
 byId('showClock').onchange = event => changeGame(g => { g.showClock = event.target.checked; });
 byId('showAux').onchange = event => changeGame(g => { g.showAux = event.target.checked; });
 byId('linkAux').checked = local.get('linkAux', true);

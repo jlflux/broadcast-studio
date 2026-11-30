@@ -67,13 +67,13 @@
           </div>
           <div class="sub gsClock">
                   <div class="between"><span class="label">Game clock</span><span class="muted" id="periodLength"></span></div>
-                  <output class="readout" id="gameReadout">–:––</output>
+                  <div class="readWrap"><output class="readout" id="gameReadout">–:––</output><div class="nudge" role="group" aria-label="Adjust game clock by a second"><button type="button" data-nudge="game" data-by="1000" title="Up one second" aria-label="game clock up one second">▲</button><button type="button" data-nudge="game" data-by="-1000" title="Down one second" aria-label="game clock down one second">▼</button></div></div>
                   <div class="row"><button class="primary big" id="gameToggle" type="button">Start</button><button id="gameReset" type="button">Reset</button></div>
                   <form class="inline" id="gameSet" style="margin-top:8px"><input id="gameInput" placeholder="MM:SS" inputmode="decimal" maxlength="7" aria-label="Set game clock" required><button>Set</button></form>
                 </div>
           <div class="sub gsClock">
                   <div class="between"><span class="label auxName">Play clock</span><label class="check" id="linkAuxBox"><input type="checkbox" id="linkAux" checked> Stops with game clock</label></div>
-                  <output class="readout" id="auxReadout">––</output>
+                  <div class="readWrap"><output class="readout" id="auxReadout">––</output><div class="nudge" role="group" aria-label="Adjust play clock by a second"><button type="button" data-nudge="aux" data-by="1000" title="Up one second" aria-label="play clock up one second">▲</button><button type="button" data-nudge="aux" data-by="-1000" title="Down one second" aria-label="play clock down one second">▼</button></div></div>
                   <div class="row" id="auxButtons"></div>
                   <form class="inline" id="auxSet" style="margin-top:8px"><input id="auxInput" type="number" min="0" max="99" placeholder="Seconds" aria-label="Set aux clock" required><button>Set</button></form>
                 </div>
