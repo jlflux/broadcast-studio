@@ -132,3 +132,10 @@ test('matchup clock: countdown to a start time, or the scorebug clock', async ()
   assert.ok(validLive({...live, full: stamp(game)}));
   assert.equal(validLive({...live, full: {...stamp(full), clock: 'moon'}}), false);
 });
+
+test('lower-third versions are valid on air; only full or lower', () => {
+  const live = defaultLive();
+  const keys = keysFull({...defaultFullDrafts().keys, points: ['Rebound']});
+  assert.ok(validLive({...live, full: {...stamp(keys), mode: 'lower'}}));
+  assert.equal(validLive({...live, full: {...stamp(keys), mode: 'sideways'}}), false);
+});

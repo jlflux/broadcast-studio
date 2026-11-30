@@ -11,6 +11,7 @@ import {defaultStats} from './defaults.js';
 import {ENCODINGS, FIELDS, SerialReader, decodeRaw, interpret, parseHex} from './serial.js';
 import {roleOf} from './feed.js';
 import {coverAt, fullUp, newTransition} from './transitions.js';
+import {LOWER_KINDS} from './full-layer.js';
 import {CLOCK_LABEL, FULL_KINDS, LINEUP_MAX, autoKicker, defaultFullDrafts, keysFull, leadersFull, lineupFull, matchupFull, statsFull} from './fullscreens.js';
 import {ObsLink} from './obs.js';
 
@@ -918,6 +919,9 @@ byId('sgPreview').addEventListener('load', () => setTimeout(sgSendPreview, 300))
 const fsDrafts = defaultFullDrafts();
 for (const [kind, saved] of Object.entries(local.get('fsDrafts', {}) || {})) if (fsDrafts[kind]) Object.assign(fsDrafts[kind], saved);
 let fsKind = fsDrafts[local.get('fsKind', 'matchup')] ? local.get('fsKind', 'matchup') : 'matchup';
+let fsSize = local.get('fsSize', 'full') === 'lower' ? 'lower' : 'full';
+// Lower-third versions exist for everything but the matchup.
+const fsLower = () => fsSize === 'lower' && LOWER_KINDS.includes(fsKind);
 const fsPhotos = new Map();
 const fsLabel = kind => FULL_KINDS.find(([k]) => k === kind)?.[1] || 'Full-screen';
 const saveFs = () => { local.set('fsDrafts', fsDrafts); local.set('fsKind', fsKind); };
@@ -950,6 +954,15 @@ function fsBuild() {
   const ctx = {live: L(), stats: statsDoc.doc};
   switch (fsKind) {
     case 'matchup': return matchupFull(draft, L().sport, serverNow());
+    default: return fsBuildKind(draft, ctx);
+  }
+}
+function fsBuildKind(draft, ctx) {
+  const full = fsBuildOne(draft, ctx);
+  return fsLower() ? {...full, mode: 'lower'} : full;
+}
+function fsBuildOne(draft, ctx) {
+  switch (fsKind) {
     case 'keys': return keysFull(draft);
     case 'lineup': return lineupFull(draft, fsPicked().map(p => ({...p, photo: fsPhoto(p.photo)})), L().sport);
     case 'stats': return statsFull(draft, ctx);
@@ -979,7 +992,7 @@ function fsRenderState(now) {
   const full = L().full;
   const up = fullUp(full, now);
   const state = byId('fsState');
-  setText(state, up ? `ON AIR · ${fsLabel(full.kind).toUpperCase()}` : 'OFF AIR');
+  setText(state, up ? `ON AIR · ${fsLabel(full.kind).toUpperCase()}${full.mode === 'lower' ? ' (LOWER THIRD)' : ''}` : 'OFF AIR');
   state.classList.toggle('live', up);
   byId('fsClear').disabled = !up;
 }
@@ -993,6 +1006,14 @@ function renderFullTab(force = false) {
   const teams = L().teams;
   const period = L().games[sport].period;
   $$('#fsKind [data-kind]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.kind === fsKind)));
+  const canLower = LOWER_KINDS.includes(fsKind);
+  $$('#fsSize [data-size]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.size === (fsLower() ? 'lower' : 'full'))));
+  byId('fsSizeLower').disabled = !canLower;
+  byId('fsWipeWrap').hidden = fsLower();
+  setText('fsTake', fsLower() ? 'Take lower third' : 'Take full-screen');
+  setText('fsSizeHint', fsLower()
+    ? 'Same information in a panel along the bottom, over the game. The scorebug stays up (the panel sits above it); the banner and stat lower thirds step aside until you clear it. Numbers are locked in when you take it; take it again to update.'
+    : `The scorebug, banner and lower thirds step aside while a full-screen is up and come back when you clear it. Numbers are locked in when you take it; take it again to update.${canLower ? '' : ' The matchup is full screen only.'}`);
   $$('#tab-full [data-for]').forEach(el => { el.hidden = !el.dataset.for.split(' ').includes(fsKind); });
   setField('fsKicker', draft.kicker);
   setField('fsTitle', draft.title);
@@ -1079,6 +1100,13 @@ byId('fsStart').oninput = event => { fsDrafts.matchup.startTime = event.target.v
 byId('fsClockLabel').oninput = event => { fsDrafts.matchup.clockLabel = event.target.value; saveFs(); fsSendPreview(); };
 byId('fsShowLine').onchange = event => { fsDrafts.stats.showLine = event.target.checked; saveFs(); fsSendPreview(); };
 byId('fsPickClear').onclick = () => { fsDrafts.lineup.picks[fsPickKey()] = []; saveFs(); renderFullTab(true); };
+byId('fsSize').onclick = event => {
+  const size = event.target.closest('[data-size]')?.dataset.size;
+  if (!size || event.target.closest('button').disabled) return;
+  fsSize = size;
+  local.set('fsSize', fsSize);
+  renderFullTab(true);
+};
 byId('fsWipe').checked = local.get('fsWipe', true);
 byId('fsWipe').onchange = event => local.set('fsWipe', event.target.checked);
 byId('fsPreview').addEventListener('load', () => setTimeout(fsSendPreview, 300));
@@ -1096,7 +1124,7 @@ async function fsTake() {
   const full = fsBuild();
   if (fsKind === 'lineup' && !full.players.length) { toast('Pick the players for the lineup first.', 'error'); return; }
   if (fsKind === 'keys' && !full.points.length) { toast('Type at least one key first.', 'error'); return; }
-  const wipe = byId('fsWipe').checked;
+  const wipe = byId('fsWipe').checked && full.mode !== 'lower';
   const id = uid();
   await change(d => {
     const t = wipe ? newTransition(d.style, serverNow(), full.side, uid()) : null;
@@ -1108,7 +1136,7 @@ function fsClear() {
   const wipe = byId('fsWipe').checked;
   return change(d => {
     if (!d.full) return false;
-    if (!wipe || !fullUp(d.full, serverNow())) { d.full = null; return; }
+    if (!wipe || d.full.mode === 'lower' || !fullUp(d.full, serverNow())) { d.full = null; return; }
     const t = newTransition(d.style, serverNow(), d.full.side ?? -1, uid());
     d.transition = t;
     d.full.hideAt = coverAt(t);

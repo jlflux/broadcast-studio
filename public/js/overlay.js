@@ -5,7 +5,7 @@
 // separate OBS sources.
 import {byId, clamp, clockText, mix, photoPosition, readable, remaining, running, setTeamColors, setText, shade, validImage, esc} from './common.js';
 import {createTicker} from './ticker-layer.js';
-import {fitText, renderFull, renderWipe, updateFullClock} from './full-layer.js';
+import {LOWER_KINDS, fitText, renderFull, renderWipe, updateFullClock} from './full-layer.js';
 import {coverAt, fullUp, wipeMs, wipeOver} from './transitions.js';
 
 const params = new URLSearchParams(location.search);
@@ -71,7 +71,10 @@ function teamMarkup(i, layout) {
   }
   const fouls = `<div class="fouls" data-f="foulsBox"><span data-f="fouls"></span><span class="bonus" data-f="bonus">BONUS</span></div>`;
   if (layout === 'badge') {
-    return `<div class="team ${side}" id="team${i}">${mark}<div class="info">${name}${fouls}</div><div class="score" data-f="score"></div><div class="ticks" data-f="timeouts"></div><span class="poss" data-f="poss"></span></div>`;
+    // Record under the logo, so the name has the whole card.
+    const badgeName = `<div class="tname"><span class="rank" data-f="rank"></span><span class="name" data-f="name"></span></div>`;
+    const badgeMark = `<div class="mark"><img data-f="logo" alt=""><span class="short" data-f="short"></span><span class="record" data-f="record"></span></div>`;
+    return `<div class="team ${side}" id="team${i}">${badgeMark}<div class="info">${badgeName}${fouls}</div><div class="score" data-f="score"></div><div class="ticks" data-f="timeouts"></div><span class="poss" data-f="poss"></span></div>`;
   }
   if (layout === 'ribbon') {
     return `<div class="team ${side}" id="team${i}"><div class="plate">${name}<div class="sub"><div class="ticks" data-f="timeouts"></div>${fouls}</div></div>${mark}<div class="score" data-f="score"></div><span class="poss" data-f="poss"></span></div>`;
@@ -142,6 +145,7 @@ function paintBug() {
     field(i, 'rank').hidden = !style.showRank || !team.rank;
     setText(field(i, 'record'), team.record);
     field(i, 'record').hidden = !style.showRecords || !team.record;
+    panel.classList.toggle('hasRecord', !field(i, 'record').hidden);
     const logo = field(i, 'logo');
     const hasLogo = validImage(team.logo);
     logo.hidden = !hasLogo;
@@ -222,7 +226,34 @@ function paintBug() {
   stack.className = /^(top|bottom)-(left|center|right)$/.test(style.position) ? style.position : 'bottom-center';
   const centered = style.position.endsWith('center');
   stack.style.transform = `${centered ? 'translateX(-50%) ' : ''}translate(${style.nudgeX}px, ${-style.nudgeY}px) scale(${clamp(style.scale, 40, 200) / 100})`;
+  fitNames();
 }
+
+// Long team names shrink to fit their space (down to 60%) instead of being cut
+// off. Only re-measured when something that changes the space changes.
+const fittedNames = ['', ''];
+function fitNames() {
+  if (byId('bug').hidden) return;
+  const {style, teams} = live;
+  [0, 1].forEach(i => {
+    const name = field(i, 'name');
+    if (!name) return;
+    const key = JSON.stringify([bugShape, name.textContent, style.showRank && teams[i].rank, style.showRecords && teams[i].record, style.scale, validImage(teams[i].logo)]);
+    if (fittedNames[i] === key) return;
+    name.style.fontSize = '';
+    const base = parseFloat(getComputedStyle(name).fontSize);
+    let size = base;
+    while (name.scrollWidth > name.clientWidth + 0.5 && size > base * 0.6) {
+      size -= 1;
+      name.style.fontSize = size + 'px';
+    }
+    if (name.clientWidth > 0) fittedNames[i] = key;
+  });
+}
+// Measure again once the team font has loaded (the fallback font is wider).
+const refitNames = () => { fittedNames.fill(''); if (live) fitNames(); };
+document.fonts?.ready.then(refitNames);
+document.fonts?.addEventListener?.('loadingdone', refitNames);
 
 let wasCovered = false;
 function tick() {
@@ -248,7 +279,7 @@ function tick() {
 function paintBanner() {
   const element = byId('banner');
   const banner = live.banner;
-  const show = layers.has('banner') && banner && (!banner.until || now() < banner.until) && !covered();
+  const show = layers.has('banner') && banner && (!banner.until || now() < banner.until) && !covered() && !lowerUp();
   if (!show) { element.hidden = true; element.dataset.id = ''; return; }
   // Saved banners can carry their own colors and a sponsor logo.
   const color = banner.color || (banner.side >= 0 ? live.teams[banner.side].color : live.style.accent);
@@ -352,7 +383,7 @@ function paintGraphic() {
   const other = placement === 'stack' ? byId('lowerGraphic') : byId('stackGraphic');
   other.hidden = true;
   other.dataset.key = '';
-  const show = layers.has('graphic') && graphic && (!graphic.until || now() < graphic.until) && (previewMode || !covered());
+  const show = layers.has('graphic') && graphic && (!graphic.until || now() < graphic.until) && (previewMode || (!covered() && !lowerUp()));
   const keyNow = JSON.stringify([graphic, placement, teams.map(t => [t.short, t.color])]);
   if (!show) { target.hidden = true; target.dataset.key = ''; graphicKey = ''; return; }
   if (target.dataset.key === keyNow) return;
@@ -371,7 +402,25 @@ function paintGraphic() {
 }
 
 // ── Full-screens ────────────────────────────────────────────────────────────
-const covered = () => Boolean(live) && !previewMode && fullUp(live.full, now());
+// Full-screens cover the scorebug, banner and lower thirds. Lower-third
+// versions keep the scorebug up and only move the banner and lower thirds aside.
+const isLower = full => Boolean(full && full.mode === 'lower' && LOWER_KINDS.includes(full.kind));
+const covered = () => Boolean(live) && !previewMode && fullUp(live.full, now()) && !isLower(live.full);
+const lowerUp = () => Boolean(live) && !previewMode && fullUp(live.full, now()) && isLower(live.full);
+// The lower-third panel sits above the scorebug when the scorebug is low on the screen.
+function placeLower(element) {
+  if (!element.classList.contains('lower')) return;
+  const box = canvas.getBoundingClientRect();
+  const scale = box.height / 1080 || 1;
+  const lift = parseFloat(getComputedStyle(canvas).getPropertyValue('--tk-lift')) || 0;
+  let bottom = 48 + lift;
+  const wrap = byId('bugWrap');
+  if (!byId('bug').hidden && wrap) {
+    const top = (wrap.getBoundingClientRect().top - box.top) / scale;
+    if (top > 540) bottom = Math.max(bottom, 1080 - top + 18);
+  }
+  element.style.setProperty('--lf-bottom', Math.round(bottom) + 'px');
+}
 let fullKey = '';
 function paintFull() {
   const element = byId('full');
@@ -384,15 +433,19 @@ function paintFull() {
   fullKey = keyNow;
   // Under a wipe it appears at once (the wipe hides the change); otherwise it fades in.
   const t = live.transition;
-  element.classList.toggle('cut', Boolean(t && Math.abs(coverAt(t) - full.showAt) < 50));
   renderFull(element, full, live);
+  element.classList.toggle('cut', Boolean(t && Math.abs(coverAt(t) - full.showAt) < 50));
   element.hidden = false;
+  placeLower(element);
   fitText(element);
   updateFullClock(element, full, live, now());
 }
 setInterval(() => {
   const element = byId('full');
-  if (live && !element.hidden) updateFullClock(element, previewMode ? previewFull : live.full, live, now());
+  if (live && !element.hidden) {
+    updateFullClock(element, previewMode ? previewFull : live.full, live, now());
+    placeLower(element);
+  }
 }, 200);
 
 // ── Wipes ───────────────────────────────────────────────────────────────────

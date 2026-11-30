@@ -199,10 +199,10 @@
           <header><h2>Preview</h2><span class="onair" id="fsState">OFF AIR</span></header>
           <div class="monitorFrame"><iframe id="fsPreview" title="Full-screen preview" tabindex="-1"></iframe><span class="frameTag">PREVIEW</span></div>
           <div class="between" style="margin-top:10px">
-            <div class="row"><button type="button" class="primary big" id="fsTake">Take full-screen</button><label class="check" title="Play the wipe in and out, so the full-screen changes while the wipe covers the screen"><input type="checkbox" id="fsWipe"> Wipe in and out</label></div>
+            <div class="row"><div class="segmented" id="fsSize" role="group" aria-label="Size"><button type="button" data-size="full">Full screen</button><button type="button" data-size="lower" id="fsSizeLower" title="Same information in a panel along the bottom, so the game stays visible">Lower third</button></div><button type="button" class="primary big" id="fsTake">Take full-screen</button><label class="check" id="fsWipeWrap" title="Play the wipe in and out, so the full-screen changes while the wipe covers the screen"><input type="checkbox" id="fsWipe"> Wipe in and out</label></div>
             <div class="row"><button type="button" class="danger" id="fsClear">Clear full-screen</button></div>
           </div>
-          <p class="hint" style="margin:10px 0 0">The scorebug, banner and lower thirds step aside while a full-screen is up and come back when you clear it. Numbers are locked in when you take it; take it again to update.</p>
+          <p class="hint" style="margin:10px 0 0" id="fsSizeHint"></p>
         </section>
         <section class="card">
           <header><h2>Full-screen</h2><div class="segmented" id="fsKind" role="group" aria-label="Full-screen"></div></header>

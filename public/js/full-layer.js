@@ -269,8 +269,158 @@ function leaders(root, full, live) {
 
 const KINDS = {matchup, lineup, keys, stats, leaders};
 
+// ── Lower-third versions ────────────────────────────────────────────────────
+// Same information as the full-screens, in a panel along the bottom of the
+// screen (above the scorebug when it's down there), so the game stays visible.
+function ltHead(full, live, team) {
+  const bar = el('header', 'ltHead');
+  if (team) bar.append(logo(team, 'ltLogo'));
+  if (full.kicker) bar.append(el('span', 'ltKicker', full.kicker));
+  bar.append(el('span', 'ltTitle', full.title || ''));
+  return bar;
+}
+
+function ltLineup(body, full, live) {
+  const team = live.teams[full.side];
+  const players = full.players || [];
+  if (players.length <= 5) {
+    body.classList.add('ltCards');
+    body.style.setProperty('--n', Math.max(players.length, 1));
+    players.forEach(p => {
+      const card = el('div', 'ltCard');
+      const shot = el('div', 'ltPhoto');
+      if (validImage(p.photo)) {
+        const image = picture(p.photo);
+        image.style.objectPosition = photoPosition(p.photoPos);
+        shot.append(image);
+      } else shot.append(el('span', 'ltPhotoNum', p.num ? '#' + p.num : ''));
+      const parts = p.name.trim().split(/\s+/);
+      const last = parts.length > 1 ? parts.pop() : parts[0];
+      const info = el('div', 'ltInfo');
+      // The number goes on the card once: as a badge over a photo, or in the photo's spot.
+      if (validImage(p.photo) && p.num) info.append(el('span', 'ltNum', p.num));
+      info.append(el('span', 'ltFirst', parts.length && parts[0] !== last ? parts.join(' ') : ''));
+      const lastName = el('span', 'ltLast', last);
+      lastName.dataset.fit = '';
+      info.append(lastName, el('span', 'ltMeta', [p.pos, p.cls].filter(Boolean).join(' · ')));
+      card.append(shot, info);
+      body.append(card);
+    });
+  } else {
+    body.classList.add('ltList');
+    body.style.setProperty('--rows', Math.ceil(players.length / 3));
+    players.forEach(p => {
+      const row = el('div', 'ltRow');
+      const name = el('span', 'ltRowName', p.name);
+      name.dataset.fit = '';
+      row.append(el('span', 'ltRowNum', p.num), name, el('span', 'ltRowMeta', [p.pos, p.cls].filter(Boolean).join(' · ')));
+      body.append(row);
+    });
+  }
+  if (!players.length) body.append(el('div', 'ltEmpty', 'Pick players for the lineup'));
+  return team;
+}
+
+function ltKeys(body, full) {
+  body.classList.add('ltKeys');
+  const points = full.points || [];
+  body.style.setProperty('--rows', Math.ceil(Math.max(points.length, 1) / 2));
+  points.forEach((point, i) => {
+    const item = el('div', 'ltKey');
+    item.append(el('span', 'ltKeyNum', String(i + 1)), el('span', 'ltKeyText', point));
+    body.append(item);
+  });
+  if (!points.length) body.append(el('div', 'ltEmpty', 'Type up to five keys'));
+}
+
+function ltStats(body, full, live) {
+  body.classList.add('ltStats');
+  const board = el('div', 'ltBoard');
+  const columns = full.line?.columns || [];
+  board.style.setProperty('--cols', columns.length);
+  if (columns.length) {
+    board.append(el('span', 'ltBoardHead'), ...columns.map(c => el('span', 'ltQ', c.replace(/(st|nd|rd|th)$/, ''))), el('span', 'ltQ', 'T'));
+  }
+  live.teams.forEach((team, i) => {
+    const name = el('span', 'ltBoardTeam');
+    name.append(logo(team, 'ltBoardLogo'), el('b', '', team.short || team.name));
+    name.style.setProperty('--c', team.color);
+    board.append(name);
+    columns.forEach((c, j) => board.append(el('span', 'ltQn', String(full.line.rows[i][j]))));
+    const total = el('span', 'ltTotal', String(full.score?.[i] ?? ''));
+    if (full.score && full.score[i] > full.score[1 - i]) total.classList.add('lead');
+    board.append(total);
+  });
+  body.append(board);
+  const rows = full.rows || [];
+  if (rows.length) {
+    const grid = el('div', 'ltRows');
+    grid.style.setProperty('--rows', Math.ceil(rows.length / 3));
+    rows.forEach(item => {
+      const row = el('div', 'ltStat');
+      const left = el('span', 'v l', item.left || '—');
+      const right = el('span', 'v r', item.right || '—');
+      const l = parseFloat(item.left), r = parseFloat(item.right);
+      const lowWins = /turnover/i.test(item.label);
+      if (Number.isFinite(l) && Number.isFinite(r) && l !== r) ((l > r) !== lowWins ? left : right).classList.add('lead');
+      row.append(left, el('span', 'k', item.label), right);
+      grid.append(row);
+    });
+    body.append(grid);
+  }
+}
+
+function ltLeaders(body, full, live) {
+  body.classList.add('ltLeaders');
+  const list = full.leaders || [];
+  body.style.setProperty('--n', Math.max(list.length, 1));
+  list.forEach(item => {
+    const col = el('div', 'ltCat');
+    col.append(el('div', 'ltCatName', item.label + (item.unit ? ` (${item.unit})` : '')));
+    [item.left, item.right].forEach((who, i) => {
+      const row = el('div', `ltWho ${i ? 'r' : 'l'}`);
+      row.style.setProperty('--c', live.teams[i].color);
+      if (!who) row.append(el('span', 'ltNone', '—'));
+      else {
+        const text = el('div', 'ltWhoText');
+        const name = el('div', 'ltWhoName', `${who.num ? '#' + who.num + ' ' : ''}${who.name}`);
+        name.dataset.fit = '';
+        text.append(name, el('div', 'ltWhoDetail', who.detail || ''));
+        row.append(el('span', 'ltWhoStat', who.stat), text);
+      }
+      col.append(row);
+    });
+    body.append(col);
+  });
+  if (!list.length) body.append(el('div', 'ltEmpty', 'Leaders show up once plays are logged'));
+}
+
+function renderLower(root, full, live) {
+  root.className = `fs lower ${full.kind}`;
+  paletteVars(root, live, full.kind === 'lineup' || full.kind === 'keys' ? full.side : -1);
+  const panel = el('div', 'ltPanel');
+  const body = el('div', 'ltBody');
+  let team = null;
+  if (full.kind === 'lineup') team = ltLineup(body, {...full, kicker: full.kicker || live.teams[full.side].name}, live);
+  else if (full.kind === 'keys') { ltKeys(body, full); team = full.side >= 0 ? live.teams[full.side] : null; }
+  else if (full.kind === 'stats') ltStats(body, full, live);
+  else if (full.kind === 'leaders') ltLeaders(body, full, live);
+  const kicker = full.kind === 'lineup' ? full.kicker || live.teams[full.side].name : full.kicker || (full.kind === 'keys' && team ? team.name : '');
+  panel.append(ltHead({...full, kicker}, live, team), body);
+  if (full.subtitle || validImage(live.style.brandLogo)) {
+    const foot = el('footer', 'ltFoot');
+    foot.append(el('span', '', full.subtitle || ''));
+    if (validImage(live.style.brandLogo)) foot.append(picture(live.style.brandLogo, 'ltBrand'));
+    panel.append(foot);
+  }
+  root.append(panel);
+}
+
+export const LOWER_KINDS = ['lineup', 'keys', 'stats', 'leaders'];
+
 export function renderFull(root, full, live) {
   root.replaceChildren();
+  if (full.mode === 'lower' && LOWER_KINDS.includes(full.kind)) { renderLower(root, full, live); return; }
   root.className = `fs ${full.kind}`;
   paletteVars(root, live, full.kind === 'lineup' || full.kind === 'keys' ? full.side : -1);
   const two = ['matchup', 'stats', 'leaders'].includes(full.kind);
