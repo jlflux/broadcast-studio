@@ -74,8 +74,17 @@ const sideOptions = () => [[-1, 'Studio accent'], [0, L().teams[0].name], [1, L(
 const TABS = ['live', 'stats', 'statgfx', 'graphics', 'full', 'ticker', 'teams', 'builder', 'style', 'scoreboard'];
 const WIDE_TABS = ['stats', 'builder'];
 let builder = null; // Team builder, set up at startup // these use the full width (no program monitor column)
+// Tabs are grouped: Live · Stats · Graphics · Setup. Each group remembers the
+// page you were last on.
+const GROUPS = {live: ['live'], stats: ['stats', 'statgfx'], graphics: ['graphics', 'full', 'ticker'], setup: ['teams', 'builder', 'style', 'scoreboard']};
+const groupOf = tab => Object.keys(GROUPS).find(g => GROUPS[g].includes(tab)) || 'live';
 function setTab(tab) {
   if (!TABS.includes(tab)) tab = 'live';
+  const group = groupOf(tab);
+  local.set('tab.' + group, tab);
+  $$('nav.groups [data-group]').forEach(b => { if (b.dataset.group === group) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+  byId('subtabs').hidden = group === 'live';
+  $$('#subtabs [data-tab]').forEach(b => { b.hidden = b.dataset.in !== group; });
   $$('nav.tabs [data-tab]').forEach(b => { if (b.dataset.tab === tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   TABS.forEach(name => { byId('tab-' + name).hidden = name !== tab; });
   document.body.classList.toggle('wideTab', WIDE_TABS.includes(tab));
@@ -87,6 +96,43 @@ function setTab(tab) {
   if (tab === 'full') renderFullTab(true);
 }
 $$('nav.tabs [data-tab]').forEach(b => { b.onclick = () => setTab(b.dataset.tab); });
+$$('nav.groups [data-group]').forEach(b => {
+  b.onclick = () => { const g = b.dataset.group; const last = local.get('tab.' + g, GROUPS[g][0]); setTab(GROUPS[g].includes(last) ? last : GROUPS[g][0]); };
+});
+
+// Live: score with the big buttons, or with the stat keeper (players and
+// plays; the score comes from the stats). Saved on this computer.
+let scoringMode = local.get('scoringMode', 'stats') === 'buttons' ? 'buttons' : 'stats';
+function renderScoringMode() {
+  document.body.classList.toggle('scoreButtons', scoringMode === 'buttons');
+  document.body.classList.toggle('scoreStats', scoringMode === 'stats');
+  $$('#scoringMode [data-mode]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === scoringMode)));
+}
+byId('scoringMode').onclick = event => {
+  const mode = event.target.closest('[data-mode]')?.dataset.mode;
+  if (!mode) return;
+  scoringMode = mode;
+  local.set('scoringMode', mode);
+  renderScoringMode();
+};
+renderScoringMode();
+
+// Program monitor: a small floating window you can show or hide.
+function setPreview(on) {
+  document.body.classList.toggle('showPreview', on);
+  byId('previewToggle').setAttribute('aria-pressed', String(on));
+  local.set('preview', on);
+}
+byId('previewToggle').onclick = () => setPreview(!document.body.classList.contains('showPreview'));
+byId('previewClose').onclick = () => setPreview(false);
+setPreview(local.get('preview', false));
+
+// Tools and Shortcuts menus close when you click elsewhere or pick something.
+document.addEventListener('click', event => {
+  $$('details.menu[open]').forEach(menu => {
+    if (!menu.contains(event.target) || (event.target.closest('.menuList a, .menuList button'))) menu.open = false;
+  });
+});
 
 
 
@@ -383,6 +429,8 @@ function tick() {
   byId('monitorClearFull').disabled = !full || (!fullOn && !(full.showAt > now));
   fsRenderState(now);
   const onAir = L().bugVisible || bannerUp || graphicUp || fullOn || tickerDoc.doc?.visible;
+  // On-air chips light up when something is up.
+  $$('.airChip').forEach(chip => { const text = byId(chip.dataset.chip).textContent; chip.classList.toggle('on', text !== 'None' && text !== 'Off'); });
   const status = byId('outputStatus');
   setText(status, onAir ? 'ON AIR' : 'STANDBY');
   status.classList.toggle('live', Boolean(onAir));

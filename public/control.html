@@ -15,11 +15,21 @@
   <div class="row">
     <span id="connection" class="connection" role="status">Connecting</span>
     <span id="serialChip" class="onair" hidden>SCOREBOARD</span>
-    <a href="/stats" target="_blank" rel="noopener" title="Open the stat keeper in its own window (for a second screen or tablet)">Stat keeper window ↗</a>
-    <a href="/gamecast" target="_blank" rel="noopener" title="Virtual gamecast: enter each play and it draws on a digital field, for games without video">Gamecast ↗</a>
-    <a href="/spotting" target="_blank" rel="noopener" title="Printable spotting boards for the announcers, built from your saved rosters">Spotting boards ↗</a>
-    <a href="/scoresheet" target="_blank" rel="noopener" title="Basketball scoresheet for the broadcast table: season stats, fouls, points and running score, filled from the stat keeper">Scoresheet ↗</a>
-    <button id="copyOverlayTop" type="button">Copy OBS URL</button>
+    <details class="menu keysPop"><summary title="Keyboard shortcuts">⌨ Shortcuts</summary>
+      <div class="popCard keys">
+        <header><h2>Keyboard</h2><label class="check"><input type="checkbox" id="keysOn"> Enable</label></header>
+        <div class="muted keyList"><span><kbd>Space</kbd> game clock</span><span><kbd>X</kbd> <span class="auxName">play clock</span></span><span><kbd>R</kbd> reset <span class="auxName">play clock</span></span><span><kbd>B</kbd> scorebug</span><span><kbd>Esc</kbd> clear graphic &amp; banner</span><span><kbd>W</kbd> wipe</span><span><kbd>1</kbd>/<kbd>2</kbd> +1 left/right</span></div>
+      </div>
+    </details>
+    <details class="menu"><summary>Tools ▾</summary>
+      <div class="popCard menuList">
+        <a href="/stats" target="_blank" rel="noopener" title="Open the stat keeper in its own window (for a second screen or tablet)">Stat keeper window ↗</a>
+        <a href="/gamecast" target="_blank" rel="noopener" title="Virtual gamecast: enter each play and it draws on a digital field, for games without video">Gamecast ↗</a>
+        <a href="/spotting" target="_blank" rel="noopener" title="Printable spotting boards for the announcers, built from your saved rosters">Spotting boards ↗</a>
+        <a href="/scoresheet" target="_blank" rel="noopener" title="Basketball scoresheet for the broadcast table: season stats, fouls, points and running score, filled from the stat keeper">Scoresheet ↗</a>
+        <button id="copyOverlayTop" type="button">Copy OBS URL</button>
+      </div>
+    </details>
     <button id="signOut" type="button" class="ghost">Sign out</button>
   </div>
 </header>
@@ -31,37 +41,61 @@
         <button type="button" data-sport="football">Football</button><button type="button" data-sport="basketball">Basketball</button>
       </div>
       <button type="button" id="bugToggle" class="big">Scorebug</button>
+      <div class="onAirStrip" aria-label="On air"><span class="airChip" data-chip="graphicLive"><span class="label">Graphic</span><strong id="graphicLive">None</strong><button type="button" id="monitorClearGraphic" class="ghost" title="Clear">✕</button></span><span class="airChip" data-chip="fullLive"><span class="label">Full-screen</span><strong id="fullLive">None</strong><button type="button" id="monitorClearFull" class="ghost" title="Clear">✕</button></span><span class="airChip" data-chip="bannerLive"><span class="label">Banner</span><strong id="bannerLive">None</strong><button type="button" id="monitorClearBanner" class="ghost" title="Clear">✕</button></span><span class="airChip" data-chip="tickerLive"><span class="label">Ticker</span><strong id="tickerLive">Off</strong><button type="button" id="monitorTicker" class="ghost" title="Show">Show</button></span></div>
+    </div>
+    <div class="row">
+      <div class="segmented liveOnly" id="scoringMode" role="group" aria-label="Scoring" title="Score buttons: the big point buttons. Stat keeper: tap players and plays (the score comes from the stats)."><button type="button" data-mode="buttons">Score buttons</button><button type="button" data-mode="stats">Stat keeper</button></div>
+      <button type="button" id="previewToggle" class="ghost liveOnly" title="Show the program monitor in a small window">▣ Preview</button>
     </div>
     <div class="row" id="statsSync" hidden><span class="muted" id="statsSyncText"></span><button id="statsSyncApply" type="button">Set scorebug to stats</button></div>
   </div>
-  <nav class="tabs" aria-label="Sections">
-    <button data-tab="live" aria-current="page">Live</button><button data-tab="stats">Box score &amp; plays</button><button data-tab="statgfx">Stat graphics</button><button data-tab="graphics">Graphics</button><button data-tab="full">Full-screens</button><button data-tab="ticker">Ticker</button><button data-tab="teams">Teams</button><button data-tab="builder">Team builder</button><button data-tab="style">Style</button><button data-tab="scoreboard">Scoreboard data</button>
+  <nav class="tabs groups" aria-label="Sections">
+    <button data-group="live" aria-current="page">Live</button><button data-group="stats">Stats</button><button data-group="graphics">Graphics</button><button data-group="setup">Setup</button>
+  </nav>
+  <nav class="tabs subtabs" id="subtabs" aria-label="Pages" hidden>
+    <button data-tab="stats" data-in="stats">Box score &amp; plays</button><button data-tab="statgfx" data-in="stats">Stat graphics</button><button data-tab="graphics" data-in="graphics">Lower thirds</button><button data-tab="full" data-in="graphics">Full-screens</button><button data-tab="ticker" data-in="graphics">Ticker</button><button data-tab="teams" data-in="setup">Teams</button><button data-tab="builder" data-in="setup">Team builder</button><button data-tab="style" data-in="setup">Style</button><button data-tab="scoreboard" data-in="setup">Scoreboard data</button>
   </nav>
   <div class="workspace">
     <div class="editor">
       <!-- LIVE: one game screen. Each team's scorebug controls and roster on its
            side; stat pad, clock and game situation in the middle. -->
       <section id="tab-live">
-        <div class="gameGrid">
-          <div class="gameSide"><div id="teamCardSlot0"></div><div class="side" id="gside0"></div></div>
-          <div class="gameMid">
-            <section class="card">
-              <header><h2>Clock</h2><div class="row"><label class="check"><input type="checkbox" id="showClock"> Show game clock</label><label class="check"><input type="checkbox" id="showAux"> Show&nbsp;<span class="auxName">play clock</span></label></div></header>
-              <div class="grid2">
-                <div class="sub">
+        <section class="card gameStrip">
+          <div class="gsPeriod">
+            <div class="sitPick periodRow"><div class="between"><span class="label" style="margin:0">Period</span><button type="button" id="nextPeriod">Next →</button></div><div class="segmented" id="periodButtons" role="group" aria-label="Period"></div></div>
+            <div class="row clockShow"><label class="check"><input type="checkbox" id="showClock"> Show game clock on the bug</label><label class="check"><input type="checkbox" id="showAux"> Show&nbsp;<span class="auxName">play clock</span></label></div>
+          </div>
+          <div class="sub gsClock">
                   <div class="between"><span class="label">Game clock</span><span class="muted" id="periodLength"></span></div>
                   <output class="readout" id="gameReadout">–:––</output>
                   <div class="row"><button class="primary big" id="gameToggle" type="button">Start</button><button id="gameReset" type="button">Reset</button></div>
                   <form class="inline" id="gameSet" style="margin-top:8px"><input id="gameInput" placeholder="MM:SS" inputmode="decimal" maxlength="7" aria-label="Set game clock" required><button>Set</button></form>
                 </div>
-                <div class="sub">
+          <div class="sub gsClock">
                   <div class="between"><span class="label auxName">Play clock</span><label class="check" id="linkAuxBox"><input type="checkbox" id="linkAux" checked> Stops with game clock</label></div>
                   <output class="readout" id="auxReadout">––</output>
                   <div class="row" id="auxButtons"></div>
                   <form class="inline" id="auxSet" style="margin-top:8px"><input id="auxInput" type="number" min="0" max="99" placeholder="Seconds" aria-label="Set aux clock" required><button>Set</button></form>
                 </div>
+          <div class="gsSit">
+        
+        <div class="sitPick football" id="possLabel"><span class="label">Possession</span><div class="segmented" id="possessionButtons" role="group" aria-label="Possession"></div></div>
+        <div class="sitPick hoops"><span class="label">Possession arrow</span><div class="segmented" id="arrowButtons" role="group" aria-label="Possession arrow"></div></div>
+        <div class="football" style="margin-top:10px">
+          <div class="row" id="downButtons"></div>
+          <div class="grid3" style="margin-top:10px">
+            <form id="distanceForm"><label for="distanceInput">Yards to go</label><div class="inline" style="margin-top:4px"><input id="distanceInput" maxlength="4" placeholder="10 or Goal" required><button>Set</button></div></form>
+            <form id="ballOnForm"><label for="ballOnInput">Ball on (corner layout)</label><div class="inline" style="margin-top:4px"><input id="ballOnInput" maxlength="12" placeholder="WES 34"><button>Set</button></div></form>
+            <div><span class="label">Quick</span><div class="row" style="margin-top:4px"><button type="button" id="firstTen">1st &amp; 10</button><button type="button" id="goal">&amp; Goal</button></div></div>
+          </div>
+        </div>
+        <p class="muted football" style="margin-top:8px">Down &amp; distance shows on the bug only while a team has possession.</p>
+        <div style="margin-top:12px"><span class="label">Status (pops out of the clock box)</span><div class="row" id="statusButtons" style="margin-top:5px"></div></div>
               </div>
-            </section>
+        </section>
+        <div class="gameGrid">
+          <div class="gameSide"><div id="teamCardSlot0"></div><div class="side" id="gside0"></div></div>
+          <div class="gameMid">
             <section class="pad gamePad">
               <div class="between padTop"><span class="label" style="margin:0">Stats</span><div class="row"><label class="check" title="Send the score (and basketball team fouls) to the scorebug after every play"><input type="checkbox" id="gAutoSend"> Send score to scorebug</label><button type="button" id="gUndo">↶ Undo</button></div></div>
               <div class="mismatch" id="gMismatch" hidden><span id="gMismatchText"></span><button type="button" id="gFix"></button></div>
@@ -72,6 +106,7 @@
           </div>
           <div class="gameSide"><div id="teamCardSlot1"></div><div class="side" id="gside1"></div></div>
         </div>
+        <div class="liveBottom">
         <section class="card">
           <header><h2>Banner</h2><span class="muted">Shows next to the scorebug</span></header>
           <div class="row" id="bannerSaved"></div>
@@ -95,6 +130,7 @@
           </div>
           <p class="hint" id="wipeHint" style="margin:10px 0 0">Connect OBS in Style → OBS connection to switch scenes under the wipe. Without it, the wipe still plays over whatever is on air.</p>
         </section>
+        </div>
       </section>
 
       <!-- BOX SCORE & PLAYS for the active stat game -->
@@ -453,33 +489,12 @@
 
     <aside>
       <section class="card monitor">
-        <header><h2>Program monitor</h2><span class="onair" id="outputStatus">STANDBY</span></header>
+        <header><h2>Program monitor</h2><button type="button" class="ghost" id="previewClose" title="Hide preview">✕</button><span class="onair" id="outputStatus">STANDBY</span></header>
         <div class="monitorFrame"><iframe id="preview" title="Overlay preview" tabindex="-1"></iframe></div>
         <div class="between" style="margin-top:10px"><span class="muted" id="monitorBug"></span><a id="openOverlay" target="_blank" rel="noopener">Open overlay ↗</a></div>
-        <div class="onAirLine"><div><span class="label">Graphic</span><strong id="graphicLive">None</strong></div><button type="button" id="monitorClearGraphic">Clear</button></div>
-        <div class="onAirLine"><div><span class="label">Full-screen</span><strong id="fullLive">None</strong></div><button type="button" id="monitorClearFull">Clear</button></div>
-        <div class="onAirLine"><div><span class="label">Banner</span><strong id="bannerLive">None</strong></div><button type="button" id="monitorClearBanner">Clear</button></div>
-        <div class="onAirLine"><div><span class="label">Ticker</span><strong id="tickerLive">Off</strong></div><button type="button" id="monitorTicker">Show</button></div>
-      </section>
-      <section class="card sitCard">
-        <header><h2>Game situation</h2><button type="button" id="nextPeriod">Next period →</button></header>
-        <div class="sitPick"><span class="label">Period</span><div class="segmented" id="periodButtons" role="group" aria-label="Period"></div></div>
-        <div class="sitPick football" id="possLabel"><span class="label">Possession</span><div class="segmented" id="possessionButtons" role="group" aria-label="Possession"></div></div>
-        <div class="sitPick hoops"><span class="label">Possession arrow</span><div class="segmented" id="arrowButtons" role="group" aria-label="Possession arrow"></div></div>
-        <div class="football" style="margin-top:10px">
-          <div class="row" id="downButtons"></div>
-          <div class="grid3" style="margin-top:10px">
-            <form id="distanceForm"><label for="distanceInput">Yards to go</label><div class="inline" style="margin-top:4px"><input id="distanceInput" maxlength="4" placeholder="10 or Goal" required><button>Set</button></div></form>
-            <form id="ballOnForm"><label for="ballOnInput">Ball on (corner layout)</label><div class="inline" style="margin-top:4px"><input id="ballOnInput" maxlength="12" placeholder="WES 34"><button>Set</button></div></form>
-            <div><span class="label">Quick</span><div class="row" style="margin-top:4px"><button type="button" id="firstTen">1st &amp; 10</button><button type="button" id="goal">&amp; Goal</button></div></div>
-          </div>
-        </div>
-        <p class="muted football" style="margin-top:8px">Down &amp; distance shows on the bug only while a team has possession.</p>
-        <div style="margin-top:12px"><span class="label">Status (pops out of the clock box)</span><div class="row" id="statusButtons" style="margin-top:5px"></div></div>
-      </section>
-      <section class="card keys">
-        <header><h2>Keyboard</h2><label class="check"><input type="checkbox" id="keysOn"> Enable</label></header>
-        <div class="muted keyList"><span><kbd>Space</kbd> game clock</span><span><kbd>X</kbd> <span class="auxName">play clock</span></span><span><kbd>R</kbd> reset <span class="auxName">play clock</span></span><span><kbd>B</kbd> scorebug</span><span><kbd>Esc</kbd> clear graphic &amp; banner</span><span><kbd>W</kbd> wipe</span><span><kbd>1</kbd>/<kbd>2</kbd> +1 left/right</span></div>
+
+
+
       </section>
     </aside>
   </div>
