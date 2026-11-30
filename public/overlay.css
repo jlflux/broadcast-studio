@@ -231,12 +231,11 @@ html,body{width:100%;height:100%;margin:0;overflow:hidden;background:transparent
 .prime .tick.ready{opacity:1;background:var(--studio)}
 .prime .fouls{font-size:15px;letter-spacing:.06em;opacity:.85}
 .prime .bonus{font-size:12px}
-.prime .score{grid-area:score;position:relative;font-size:72px;line-height:1;top:-.03em;text-shadow:0 2px 8px #0009}
-.prime .score.wide{font-size:60px}
+.prime .score{grid-area:score;position:relative;font-size:80px;line-height:1;top:-.03em;text-shadow:0 2px 8px #0009}
+.prime .score.wide{font-size:66px}
 .prime .poss{grid-area:score;align-self:end;justify-self:center;position:relative;width:46px;height:5px;margin-bottom:8px;border:0;border-radius:3px;background:var(--poss);box-shadow:0 0 10px var(--poss)}
 .prime.basketball .poss{display:none}
-.prime.football .score{top:-.14em}
-.prime.football .poss{margin-bottom:5px}
+.prime.football .poss{margin-bottom:0;height:5px;width:56px;border-radius:3px 3px 0 0}
 /* Basketball's arrow is the alternating-possession arrow, so it points from inside the clock box. */
 .prime .parrow{position:absolute;top:50%;width:0;height:0;margin-top:-14px;border-top:14px solid transparent;border-bottom:14px solid transparent;opacity:0;transition:opacity .25s;filter:drop-shadow(0 0 4px #0008)}
 .prime .parrow.left{left:5px;border-right:13px solid var(--poss)}
