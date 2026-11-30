@@ -236,3 +236,24 @@
 .ltWhoName{font-size:23px;font-weight:700;text-transform:uppercase;white-space:nowrap;overflow:hidden;line-height:1.1}
 .ltWhoDetail{font-size:17px;font-weight:600;color:#aebbcc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ltNone{font-size:36px;color:#ffffff55;grid-column:1/-1;text-align:center}
+
+/* Matchup lower third */
+.lmPanel{width:1400px;margin:0 auto;border-radius:16px;overflow:hidden;background:linear-gradient(180deg,#0e1624f5,#070b13f5);box-shadow:0 16px 44px #000b;color:#fff}
+.lmRow{display:grid;grid-template-columns:minmax(0,1fr) 300px minmax(0,1fr);height:132px}
+.lmTeam{position:relative;display:flex;align-items:center;gap:22px;padding:0 30px;min-width:0;overflow:hidden}
+.lmTeam.left{background:radial-gradient(160px 200px at 90px 50%,color-mix(in srgb,var(--l) 85%,#fff 15%),transparent 80%),linear-gradient(90deg,var(--l),var(--l-dark) 70%,#0000);color:var(--l-ink)}
+.lmTeam.right{flex-direction:row-reverse;text-align:right;background:radial-gradient(160px 200px at calc(100% - 90px) 50%,color-mix(in srgb,var(--r) 85%,#fff 15%),transparent 80%),linear-gradient(270deg,var(--r),var(--r-dark) 70%,#0000);color:var(--r-ink)}
+.lmLogo{width:100px;height:100px;flex:none;font-size:36px;border-radius:50%;background:#ffffff1f;box-shadow:0 0 0 2px #ffffff40,inset 0 -6px 14px #0004;padding:12px}
+.lmText{display:flex;flex-direction:column;min-width:0;gap:4px}
+.lmRecord{font-size:22px;font-weight:700;letter-spacing:.08em;opacity:.8}
+.lmName{font-size:50px;font-weight:800;line-height:1;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-shadow:0 2px 6px #0006}
+.lmCenter{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:0 16px;border-left:1px solid #ffffff1f;border-right:1px solid #ffffff1f;background:linear-gradient(180deg,#ffffff10,#ffffff04);min-width:0;text-align:center}
+.lmKicker{font-size:20px;font-weight:700;letter-spacing:.18em;text-transform:uppercase;color:var(--studio)}
+.lmTitle{font-size:30px;font-weight:800;line-height:1.05;text-transform:uppercase;white-space:nowrap;overflow:hidden;max-width:100%}
+.lmVs{font-size:44px;font-weight:800;color:var(--studio)}
+.lmClock{position:static;min-width:0;flex-direction:row;display:flex;align-items:baseline;gap:10px;margin-top:2px;padding:2px 14px;border-radius:999px;background:#0007;border:2px solid #ffffff26;transform:none;box-shadow:none}
+.lmClock .mClockLabel{font-size:16px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#c8d2de}
+.lmClock .mClockTime{font-size:28px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.1}
+.mClock.lmClock.done .mClockTime{font-size:22px;padding:2px 0}
+.lmFoot{height:38px;display:flex;align-items:center;justify-content:center;gap:24px;position:relative;padding:0 24px;background:#0008;border-top:2px solid #ffffff14;font-size:20px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#d5dde8}
+.lmFoot .ltBrand{position:absolute;right:24px}

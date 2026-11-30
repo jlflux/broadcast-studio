@@ -395,8 +395,48 @@ function ltLeaders(body, full, live) {
   if (!list.length) body.append(el('div', 'ltEmpty', 'Leaders show up once plays are logged'));
 }
 
+// Matchup lower third: both teams in their colors around a center block with
+// the kicker, title and (when set) the pregame clock.
+function lowerMatchup(root, full, live) {
+  const panel = el('div', 'lmPanel');
+  const row = el('div', 'lmRow');
+  const center = el('div', 'lmCenter');
+  if (full.kicker) center.append(el('div', 'lmKicker', full.kicker));
+  if (full.title) {
+    const title = el('div', 'lmTitle', full.title);
+    title.dataset.fit = '';
+    center.append(title);
+  }
+  if (full.clock) {
+    const box = el('div', 'mClock lmClock');
+    box.append(el('span', 'mClockLabel', full.clockLabel || ''), el('span', 'mClockTime', ''));
+    center.append(box);
+  }
+  if (!full.kicker && !full.title && !full.clock) center.append(el('div', 'lmVs', 'VS'));
+  live.teams.forEach((team, i) => {
+    const side = el('div', `lmTeam ${i ? 'right' : 'left'}`);
+    const text = el('div', 'lmText');
+    if (team.record) text.append(el('div', 'lmRecord', team.record));
+    const name = el('div', 'lmName', teamLabel(team));
+    name.dataset.fit = '';
+    text.append(name);
+    side.append(logo(team, 'lmLogo'), text);
+    row.append(side);
+    if (!i) row.append(center);
+  });
+  panel.append(row);
+  if (full.subtitle || validImage(live.style.brandLogo)) {
+    const foot = el('footer', 'lmFoot');
+    foot.append(el('span', '', full.subtitle || ''));
+    if (validImage(live.style.brandLogo)) foot.append(picture(live.style.brandLogo, 'ltBrand'));
+    panel.append(foot);
+  }
+  root.append(panel);
+}
+
 function renderLower(root, full, live) {
   root.className = `fs lower ${full.kind}`;
+  if (full.kind === 'matchup') { paletteVars(root, live, -1); lowerMatchup(root, full, live); return; }
   paletteVars(root, live, full.kind === 'lineup' || full.kind === 'keys' ? full.side : -1);
   const panel = el('div', 'ltPanel');
   const body = el('div', 'ltBody');
@@ -416,7 +456,7 @@ function renderLower(root, full, live) {
   root.append(panel);
 }
 
-export const LOWER_KINDS = ['lineup', 'keys', 'stats', 'leaders'];
+export const LOWER_KINDS = ['matchup', 'lineup', 'keys', 'stats', 'leaders'];
 
 export function renderFull(root, full, live) {
   root.replaceChildren();

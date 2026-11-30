@@ -969,7 +969,7 @@ const fsDrafts = defaultFullDrafts();
 for (const [kind, saved] of Object.entries(local.get('fsDrafts', {}) || {})) if (fsDrafts[kind]) Object.assign(fsDrafts[kind], saved);
 let fsKind = fsDrafts[local.get('fsKind', 'matchup')] ? local.get('fsKind', 'matchup') : 'matchup';
 let fsSize = local.get('fsSize', 'full') === 'lower' ? 'lower' : 'full';
-// Lower-third versions exist for everything but the matchup.
+// Every full-screen has a lower-third version.
 const fsLower = () => fsSize === 'lower' && LOWER_KINDS.includes(fsKind);
 const fsPhotos = new Map();
 const fsLabel = kind => FULL_KINDS.find(([k]) => k === kind)?.[1] || 'Full-screen';
@@ -1002,7 +1002,7 @@ function fsBuild() {
   const draft = fsDraft();
   const ctx = {live: L(), stats: statsDoc.doc};
   switch (fsKind) {
-    case 'matchup': return matchupFull(draft, L().sport, serverNow());
+    case 'matchup': { const full = matchupFull(draft, L().sport, serverNow()); return fsLower() ? {...full, mode: 'lower'} : full; }
     default: return fsBuildKind(draft, ctx);
   }
 }
@@ -1061,8 +1061,9 @@ function renderFullTab(force = false) {
   byId('fsWipeWrap').hidden = fsLower();
   setText('fsTake', fsLower() ? 'Take lower third' : 'Take full-screen');
   setText('fsSizeHint', fsLower()
-    ? 'Same information in a panel along the bottom, over the game. The scorebug stays up (the panel sits above it); the banner and stat lower thirds step aside until you clear it. Numbers are locked in when you take it; take it again to update.'
-    : `The scorebug, banner and lower thirds step aside while a full-screen is up and come back when you clear it. Numbers are locked in when you take it; take it again to update.${canLower ? '' : ' The matchup is full screen only.'}`);
+    ? fsKind === 'matchup' ? 'Both teams in a panel along the bottom, for before the game or a break. It takes the scorebug\'s place while it\'s up; the scorebug comes back when you clear it.'
+    : 'Same information in a panel along the bottom, over the game. The scorebug stays up (the panel sits above it); the banner and stat lower thirds step aside until you clear it. Numbers are locked in when you take it; take it again to update.'
+    : `The scorebug, banner and lower thirds step aside while a full-screen is up and come back when you clear it. Numbers are locked in when you take it; take it again to update.`);
   $$('#tab-full [data-for]').forEach(el => { el.hidden = !el.dataset.for.split(' ').includes(fsKind); });
   setField('fsKicker', draft.kicker);
   setField('fsTitle', draft.title);

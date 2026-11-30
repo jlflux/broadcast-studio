@@ -205,6 +205,45 @@ html,body{width:100%;height:100%;margin:0;overflow:hidden;background:transparent
 .badge .center:not(.nosit) .aux{font-size:14px;height:18px}
 .badge .center:not(.nosit) .timing{row-gap:1px}
 
+/* Prime: smoked-glass bar. Each team's color glows out from a round logo
+   medallion at the ends; the clock is stacked in the middle. */
+.bug.prime{position:relative;width:1000px;height:96px;display:grid;grid-template-columns:428px 144px 428px;border-radius:16px;overflow:hidden;background:linear-gradient(180deg,#1c2431f2,#0a0e15f5);box-shadow:inset 0 1px 0 #ffffff2e,inset 0 -1px 0 #0009}
+.prime .team{background:none;color:#fff;display:grid;align-items:center;column-gap:14px;overflow:hidden}
+.prime .team.left{grid-template-columns:96px minmax(0,1fr) 92px;grid-template-areas:"mark info score";padding-left:10px;padding-right:14px}
+.prime .team.right{grid-template-columns:92px minmax(0,1fr) 96px;grid-template-areas:"score info mark";padding-right:10px;padding-left:14px}
+.prime .glow{position:absolute;inset:0;pointer-events:none;opacity:.85}
+.prime .left .glow{background:radial-gradient(120px 140px at 58px 50%,var(--team),transparent 75%),linear-gradient(90deg,color-mix(in srgb,var(--team) 34%,transparent),transparent 70%)}
+.prime .right .glow{background:radial-gradient(120px 140px at calc(100% - 58px) 50%,var(--team),transparent 75%),linear-gradient(270deg,color-mix(in srgb,var(--team) 34%,transparent),transparent 70%)}
+.prime .mark{grid-area:mark;position:relative;width:78px;height:78px;margin:0 auto;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 50% 35%,color-mix(in srgb,var(--team) 70%,#fff),var(--team) 55%,var(--team-dark));box-shadow:0 0 0 2px #ffffff3a,0 0 22px color-mix(in srgb,var(--team) 70%,transparent),inset 0 -6px 12px #0005;color:var(--team-ink)}
+.prime .mark img{max-width:54px;max-height:54px}
+.prime .short{font-size:26px}
+.prime .info{grid-area:info;position:relative;min-width:0;display:flex;flex-direction:column;gap:4px}
+.prime .right .info{align-items:flex-end;text-align:right}
+.prime .tname{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:6px;max-width:100%;min-width:0;font-weight:800;font-size:32px;line-height:1;text-transform:uppercase;letter-spacing:.01em;text-shadow:0 1px 3px #0008}
+.prime .right .tname{flex-direction:row-reverse}
+.prime .name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.prime .rank{background:none;color:#fff;opacity:.6;font-size:20px;padding:0;margin:0}
+.prime .record{order:-1;flex-basis:100%;margin:0 0 3px;font-size:16px;font-weight:700;letter-spacing:.06em;opacity:.7}
+.prime .sub{display:flex;align-items:center;gap:10px;min-height:16px}
+.prime .right .sub{flex-direction:row-reverse}
+.prime .ticks{width:110px;gap:4px;color:#fff}
+.prime .tick{height:5px;border-radius:3px;opacity:.22}
+.prime .tick.ready{opacity:1;background:var(--studio)}
+.prime .fouls{font-size:15px;letter-spacing:.06em;opacity:.85}
+.prime .bonus{font-size:12px}
+.prime .score{grid-area:score;position:relative;font-size:72px;line-height:1;top:-.03em;text-shadow:0 2px 8px #0009}
+.prime .score.wide{font-size:60px}
+.prime .poss{grid-area:score;align-self:end;justify-self:center;position:relative;width:46px;height:5px;margin-bottom:8px;border:0;border-radius:3px;background:var(--poss);box-shadow:0 0 10px var(--poss)}
+.prime .center{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;background:linear-gradient(180deg,#ffffff14,#ffffff06);border-left:1px solid #ffffff1f;border-right:1px solid #ffffff1f}
+.prime .clock{font-size:46px;line-height:.9}
+.prime .row2{display:flex;align-items:center;justify-content:center;gap:8px}
+.prime .period{font-size:18px;line-height:1;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--studio)}
+.prime .aux{font-size:16px;height:22px;min-width:34px;padding:0 5px;border-radius:5px;border-width:2px}
+.prime .situation{padding:0 10px;border-radius:6px;font-weight:800;font-size:18px;line-height:23px;text-transform:uppercase;white-space:nowrap;background:var(--sit,#2a3442);color:var(--sit-ink,#fff)}
+.prime .situation:empty{display:none}
+.prime .center:not(.nosit){gap:3px}
+.prime .center:not(.nosit) .clock{font-size:36px}
+
 /* Status tab (TIMEOUT / REVIEW / FLAG): slides out from behind the clock box. */
 #bugWrap{position:relative;transition:padding .3s ease}
 #bugWrap.popped{padding-top:40px}
@@ -217,6 +256,7 @@ html,body{width:100%;height:100%;margin:0;overflow:hidden;background:transparent
 .pop.flag{background:linear-gradient(180deg,#ffe14a,#ffd400);color:#111}
 .pop.broadcast{min-width:300px}
 .pop.ribbon{min-width:206px;font-size:26px;height:38px}
+.pop.prime{min-width:170px;font-size:26px;height:38px;border-radius:12px 12px 0 0}
 .pop.badge{min-width:150px;font-size:24px;height:36px;padding:0 16px}
 .pop.corner{left:0;transform:translate(0,100%);min-width:200px;font-size:24px;height:36px;border-radius:0 9px 0 0}
 .pop.corner.on{transform:translate(0,2px)}

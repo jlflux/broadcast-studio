@@ -70,6 +70,9 @@ function teamMarkup(i, layout) {
     return `<div class="team ${side}" id="team${i}"><span class="stripe"></span>${mark}${name}${meta}<span class="poss" data-f="poss"></span><div class="score" data-f="score"></div></div>`;
   }
   const fouls = `<div class="fouls" data-f="foulsBox"><span data-f="fouls"></span><span class="bonus" data-f="bonus">BONUS</span></div>`;
+  if (layout === 'prime') {
+    return `<div class="team ${side}" id="team${i}"><span class="glow"></span>${mark}<div class="info">${name}<div class="sub"><div class="ticks" data-f="timeouts"></div>${fouls}</div></div><div class="score" data-f="score"></div><span class="poss" data-f="poss"></span></div>`;
+  }
   if (layout === 'badge') {
     return `<div class="team ${side}" id="team${i}">${mark}<div class="info">${name}${fouls}</div><div class="score" data-f="score"></div><div class="ticks" data-f="timeouts"></div><span class="poss" data-f="poss"></span></div>`;
   }
@@ -87,6 +90,9 @@ function bugMarkup(layout, sport) {
   const timing = `<span class="period" id="period"></span><span class="clock" id="clock"></span><span class="aux" id="aux"></span>`;
   if (layout === 'corner') {
     return `${teamMarkup(0, layout)}${teamMarkup(1, layout)}<div class="foot">${timing}<span class="situation" id="situation"></span></div>`;
+  }
+  if (layout === 'prime') {
+    return `${teamMarkup(0, layout)}<div class="center" id="center"><span class="clock" id="clock"></span><div class="row2"><span class="period" id="period"></span><span class="aux" id="aux"></span></div><div class="situation" id="situation"></div></div>${teamMarkup(1, layout)}`;
   }
   if (layout === 'badge') {
     return `${teamMarkup(0, layout)}${teamMarkup(1, layout)}<div class="center" id="center"><span class="parrow left" id="possLeft"></span><div class="timing">${timing}</div><div class="situation" id="situation"></div><span class="parrow right" id="possRight"></span></div>`;
@@ -115,13 +121,13 @@ function paintBug() {
     lastScores = null;
   }
   // A full-screen covers the scorebug, banner and lower thirds; they come back after.
-  const show = live.bugVisible && layers.has('bug') && !covered();
+  const show = live.bugVisible && layers.has('bug') && !covered() && !matchupLower();
   if (show) {
     bug.classList.remove('leaving');
     bug.hidden = false;
   } else if (!bug.hidden && !bug.classList.contains('leaving')) {
     bug.classList.add('leaving');
-    setTimeout(() => { if (!live.bugVisible || !layers.has('bug') || covered()) bug.hidden = true; }, 340);
+    setTimeout(() => { if (!live.bugVisible || !layers.has('bug') || covered() || matchupLower()) bug.hidden = true; }, 340);
   }
   canvas.style.setProperty('--dark', style.dark);
   canvas.style.setProperty('--dark-hi', mix(style.dark, '#ffffff', 0.12));
@@ -173,7 +179,7 @@ function paintBug() {
     const foulsBox = field(i, 'foulsBox'); // not every layout shows team fouls for football
     if (foulsBox) foulsBox.hidden = !isHoops;
     if (isHoops && foulsBox) {
-      setText(field(i, 'fouls'), style.layout === 'ribbon' || style.layout === 'badge' ? `${game.fouls[i]} FOULS` : `FOULS ${game.fouls[i]}`);
+      setText(field(i, 'fouls'), ['ribbon', 'badge', 'prime'].includes(style.layout) ? `${game.fouls[i]} FOULS` : `FOULS ${game.fouls[i]}`);
       field(i, 'bonus').hidden = game.fouls[1 - i] < settings.bonusAt;
     }
     field(i, 'poss').classList.toggle('on', possession === i);
@@ -229,6 +235,13 @@ function paintBug() {
 // Long team names shrink to fit their space (down to 60%) instead of being cut
 // off. Only re-measured when something that changes the space changes.
 const fittedNames = ['', ''];
+// scrollWidth is rounded to whole pixels, so text a fraction of a pixel too wide
+// would pass and still get an ellipsis. Compare the text's real width instead.
+function overflows(element) {
+  const range = document.createRange();
+  range.selectNodeContents(element);
+  return range.getBoundingClientRect().width > element.getBoundingClientRect().width + 0.01;
+}
 function fitNames() {
   if (byId('bug').hidden) return;
   const {style, teams} = live;
@@ -240,7 +253,7 @@ function fitNames() {
     name.style.fontSize = '';
     const base = parseFloat(getComputedStyle(name).fontSize);
     let size = base;
-    while (name.scrollWidth > name.clientWidth + 0.5 && size > base * 0.6) {
+    while (overflows(name) && size > base * 0.6) {
       size -= 1;
       name.style.fontSize = size + 'px';
     }
@@ -404,6 +417,8 @@ function paintGraphic() {
 const isLower = full => Boolean(full && full.mode === 'lower' && LOWER_KINDS.includes(full.kind));
 const covered = () => Boolean(live) && !previewMode && fullUp(live.full, now()) && !isLower(live.full);
 const lowerUp = () => Boolean(live) && !previewMode && fullUp(live.full, now()) && isLower(live.full);
+// The matchup lower third is for when the game isn't on: it takes the scorebug's place.
+const matchupLower = () => lowerUp() && live.full.kind === 'matchup';
 // The lower-third panel sits above the scorebug when the scorebug is low on the screen.
 function placeLower(element) {
   if (!element.classList.contains('lower')) return;
@@ -412,7 +427,7 @@ function placeLower(element) {
   const lift = parseFloat(getComputedStyle(canvas).getPropertyValue('--tk-lift')) || 0;
   let bottom = 48 + lift;
   const wrap = byId('bugWrap');
-  if (!byId('bug').hidden && wrap) {
+  if (!byId('bug').hidden && !matchupLower() && wrap) {
     const top = (wrap.getBoundingClientRect().top - box.top) / scale;
     if (top > 540) bottom = Math.max(bottom, 1080 - top + 18);
   }
