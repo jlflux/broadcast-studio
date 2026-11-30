@@ -172,11 +172,13 @@ html,body{width:100%;height:100%;margin:0;overflow:hidden;background:transparent
 .badge .right .tname{flex-direction:row-reverse}
 .badge .name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .badge .rank{background:none;color:var(--panel-ink);opacity:.55;font-size:19px;padding:0;margin:0}
-/* Record sits on its own line above the name (on the card's inside edge), so
-   the name is in the middle: record / name / fouls in basketball. In football
-   an empty line of the same height below keeps the name centered. */
-.badge .record{order:-1;flex-basis:100%;margin:0 0 4px;font-size:16px;line-height:1;opacity:.6;font-weight:700}
-.badge.football .team.hasRecord .info::after{content:"";display:block;height:17px}
+/* The record sits under the logo, in the team-color block, so the name gets
+   the whole card. */
+.badge .mark .record{display:block;font-size:16px;line-height:1;font-weight:800;letter-spacing:.02em;color:var(--team-ink);margin-top:4px;white-space:nowrap}
+.badge .mark .record[hidden]{display:none}
+.badge .team.hasRecord .mark{display:flex;flex-direction:column;align-items:center;justify-content:center;padding-top:6px;padding-bottom:12px}
+.badge .team.hasRecord .mark img{max-height:44px}
+.badge .team.hasRecord .mark .short{font-size:20px}
 .badge .fouls{font-size:14px;letter-spacing:.06em;opacity:.85}
 .badge .bonus{font-size:12px;padding:0 5px}
 .badge .score{grid-area:score;min-width:76px;font-size:62px;line-height:1;padding:0 4px 6px;color:var(--panel-ink)}
