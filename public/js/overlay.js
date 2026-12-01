@@ -426,7 +426,7 @@ function teamGfxGeometry(side) {
   if (at !== wrap) { left -= wrap.offsetLeft; top -= wrap.offsetTop; }
   const b = {left, top, right: left + bug.offsetWidth, bottom: top + bug.offsetHeight};
   const height = b.bottom - b.top;
-  const photoW = Math.round(height * 0.9);
+  const photoW = Math.round(Math.min(height * 1.6, 160));
   // Room on that side of the screen (in the stack's pixels)? The bar narrows
   // to fit, down to a point; past that the graphic stacks above the bug.
   const canvas = byId('canvas').getBoundingClientRect();
@@ -434,7 +434,7 @@ function teamGfxGeometry(side) {
   const k = r.width / bug.offsetWidth || 1;
   const room = (side ? canvas.right - r.right : r.left - canvas.left) / k;
   const stripW = Math.min(TG_STRIP, room - photoW - 24);
-  if (stripW < 240) return null;
+  if (stripW < 210) return null;
   const extW = photoW + stripW;
   return {side, b, height, photoW, extW, edge: side ? b.right : b.left, dir: side ? 1 : -1, top: byId('stack').className.startsWith('top')};
 }
@@ -451,10 +451,18 @@ function layoutTeamGfx(g) {
   const at = n => g.edge + g.dir * n;
   put(strip, at(-tuck), at(g.extW));
   strip.style.setProperty('--tuck', px(tuck));
+  strip.style.setProperty('--photo-w', px(g.photoW));
   Object.assign(strip.style, {top: px(g.b.top), height: px(g.height)});
-  put(panel, at(0), at(g.extW));
+  // The photo stands at the bar's outer end and rises above it; the stats sit
+  // on the bar between the bug and the photo.
+  const photo = box.querySelector('.tgPhoto');
+  const nameW = g.extW - g.photoW;
+  put(photo, at(nameW), at(g.extW));
+  put(panel, at(0), at(nameW));
   const panelH = panel.offsetHeight;
   panel.style.top = g.top ? px(g.b.bottom - 1) : px(g.b.top - panelH + 1);
+  const rise = Math.round(Math.min(panelH, g.height * 0.95));
+  Object.assign(photo.style, {top: px(g.top ? g.b.top : g.b.top - rise), height: px(g.height + rise)});
 }
 
 function paintTeamGfx(graphic, teams, g) {
@@ -468,6 +476,7 @@ function paintTeamGfx(graphic, teams, g) {
   box.style.setProperty('--team-acc', team.accent || '#ffffff');
 
   // Like the bug's own team end: the picture at the outer end, then the name.
+  // The picture is its own piece so it can rise above the bar.
   const photo = node('tgPhoto');
   if (validImage(graphic.photo)) {
     const img = document.createElement('img'); img.alt = ''; img.src = graphic.photo; img.style.objectPosition = photoPosition(graphic.photoPos); photo.append(img);
@@ -488,7 +497,7 @@ function paintTeamGfx(graphic, teams, g) {
   line.append(name);
   if (graphic.number) line.append(node('tgNumber', '#' + graphic.number));
   who.append(line);
-  strip.append(node('tgGlow'), photo, who);
+  strip.append(node('tgGlow'), who);
 
   const items = statItems(graphic);
   const panel = node('tgPanel');
@@ -500,7 +509,7 @@ function paintTeamGfx(graphic, teams, g) {
       panel.append(row);
     }
   } else panel.append(node('tgText', graphic.stat || graphic.subtitle || ''));
-  box.replaceChildren(panel, strip);
+  box.replaceChildren(panel, strip, photo);
   box.hidden = false;
   layoutTeamGfx(g);
   fitText(strip);
