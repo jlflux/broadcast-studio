@@ -13,14 +13,14 @@ import {roleOf} from './feed.js';
 import {coverAt, fullUp, newTransition} from './transitions.js';
 import {LOWER_KINDS} from './full-layer.js';
 import {linkRosters, playsSport, rosterFor, savedTeamFor, sortTeams, teamLabel, teamTag} from './teams.js';
-import {CLOCK_LABEL, FULL_KINDS, LINEUP_MAX, autoKicker, defaultFullDrafts, keysFull, leadersFull, lineupFull, matchupFull, statsFull} from './fullscreens.js';
+import {CLOCK_LABEL, FULL_KINDS, LINEUP_MAX, autoKicker, defaultFullDrafts, keysFull, leadersFull, lineupFull, matchupFull, statsFull, upNextFull} from './fullscreens.js';
 import {ObsLink} from './obs.js';
 
 // ── Documents ───────────────────────────────────────────────────────────────
 const liveDoc = new Doc('live', {onChange: () => render(), interval: 800});
 const tickerDoc = new Doc('ticker', {onChange: () => renderTicker(), interval: 5000});
 const libraryDoc = new Doc('library', {onChange: () => renderLibrary(), interval: 6000});
-const gamesDoc = new Doc('games', {onChange: () => renderLineup(), interval: 3000});
+const gamesDoc = new Doc('games', {onChange: () => { renderLineup(); renderFullTab(); }, interval: 3000});
 const statsDoc = new Doc('stats', {onChange: () => { renderStatsLinks(); renderStatGraphics(); renderFullTab(); renderGame(); renderBoxTab(); if (liveDoc.ready) renderTeamEditors(); }, interval: 1500});
 const L = () => liveDoc.doc;
 const G = () => L().games[L().sport];
@@ -1011,11 +1011,25 @@ function fsPicked() {
   const roster = fsRoster(fsLineupSide());
   return (fsDrafts.lineup.picks[fsPickKey()] || []).map(id => roster.find(p => pid(p) === id)).filter(Boolean);
 }
+// The lineup game the Up next graphic shows: the one picked, else the next one.
+function fsUpEntry() {
+  if (!gamesDoc.ready) return null;
+  return GL().lineup.find(e => e.id === fsDrafts.upnext.game) || nextEntry();
+}
 function fsBuild() {
   const draft = fsDraft();
   const ctx = {live: L(), stats: statsDoc.doc};
   switch (fsKind) {
     case 'matchup': { const full = matchupFull(draft, L().sport, serverNow()); return fsLower() ? {...full, mode: 'lower'} : full; }
+    case 'upnext': {
+      const entry = fsUpEntry();
+      const teams = entry ? [entry.left, entry.right].map(id => { const {libId, ...team} = cleanTeam(libTeam(id) || {name: 'Team', short: ''}); return team; }) : L().teams.map(t => { const {libId, ...team} = cleanTeam(t); return team; });
+      // Headline default: "Boys basketball" when both teams share it (the logos already say who).
+      const [a, b] = entry ? [entry.left, entry.right].map(libTeam) : [];
+      const tag = a && b && teamTag(a) === teamTag(b) ? teamTag(a) : '';
+      const full = upNextFull(draft, teams, entry?.sport || L().sport, serverNow(), {title: tag || entry?.title || '', startTime: entry?.time || ''});
+      return fsLower() ? {...full, mode: 'lower'} : full;
+    }
     default: return fsBuildKind(draft, ctx);
   }
 }
@@ -1081,14 +1095,24 @@ function renderFullTab(force = false) {
   setField('fsKicker', draft.kicker);
   setField('fsTitle', draft.title);
   setField('fsSub', draft.subtitle);
-  byId('fsKicker').placeholder = {matchup: 'Tonight', lineup: teams[fsLineupSide()].name, keys: draft.side >= 0 ? teams[draft.side].name : 'Optional',
+  byId('fsKicker').placeholder = {upnext: 'Coming up next', matchup: 'Tonight', lineup: teams[fsLineupSide()].name, keys: draft.side >= 0 ? teams[draft.side].name : 'Optional',
     stats: autoKicker(period) || 'Halftime', leaders: autoKicker(period) || 'Halftime'}[fsKind];
-  byId('fsTitle').placeholder = {matchup: 'Region 5 · Week 9', lineup: 'Starting Lineup', keys: 'Keys to the Game', stats: 'Team Stats', leaders: 'Game Leaders'}[fsKind];
+  byId('fsTitle').placeholder = {matchup: 'Region 5 · Week 9', lineup: 'Starting Lineup', keys: 'Keys to the Game', stats: 'Team Stats', leaders: 'Game Leaders', upnext: ''}[fsKind];
 
-  if (fsKind === 'matchup') {
-    const m = fsDrafts.matchup;
+  if (fsKind === 'upnext') {
+    const lineup = gamesDoc.ready ? GL().lineup : [];
+    const entry = fsUpEntry();
+    options(byId('fsUpGame'), [['', 'Next game in the lineup'], ...lineup.map(e => [e.id, `${entryLabel(e)}${e.time ? ' · ' + e.time : ''}`])], fsDrafts.upnext.game);
+    setText('fsUpHint', entry ? `Shows ${entryLabel(entry)}. Teams, logos and records come from the saved teams; the headline defaults to the teams' level (like Boys basketball).`
+      : lineup.length ? 'No game after the one on the scorebug. Pick one, or add it in Setup → Teams → Tonight\'s games.' : 'Add games in Setup → Teams → Tonight\'s games first.');
+    byId('fsTitle').placeholder = (() => { const [a, b] = entry ? [entry.left, entry.right].map(libTeam) : []; return (a && b && teamTag(a) === teamTag(b) && teamTag(a)) || entry?.title || 'Boys basketball'; })();
+    byId('fsKicker').placeholder = 'Coming up next';
+  }
+  if (fsKind === 'matchup' || fsKind === 'upnext') {
+    const m = fsDraft();
+    const entryTime = fsKind === 'upnext' ? fsUpEntry()?.time || '' : '';
     byId('fsClock').value = m.clock || 'off';
-    setField('fsStart', m.startTime);
+    setField('fsStart', m.startTime || entryTime);
     setField('fsClockLabel', m.clockLabel);
     byId('fsClockLabel').placeholder = CLOCK_LABEL[sport] || 'Starts in';
     byId('fsStartWrap').hidden = m.clock !== 'start';
@@ -1158,9 +1182,10 @@ for (const [id, field] of [['fsKicker', 'kicker'], ['fsTitle', 'title'], ['fsSub
   byId(id).oninput = () => { fsDraft()[field] = byId(id).value; saveFs(); fsSendPreview(); };
 }
 byId('fsSide').onchange = () => { fsDraft().side = Number(byId('fsSide').value); saveFs(); renderFullTab(true); };
-byId('fsClock').onchange = event => { fsDrafts.matchup.clock = event.target.value; saveFs(); renderFullTab(true); };
-byId('fsStart').oninput = event => { fsDrafts.matchup.startTime = event.target.value; saveFs(); renderFullTab(true); };
-byId('fsClockLabel').oninput = event => { fsDrafts.matchup.clockLabel = event.target.value; saveFs(); fsSendPreview(); };
+byId('fsClock').onchange = event => { fsDraft().clock = event.target.value; saveFs(); renderFullTab(true); };
+byId('fsStart').oninput = event => { fsDraft().startTime = event.target.value; saveFs(); renderFullTab(true); };
+byId('fsUpGame').onchange = event => { fsDrafts.upnext.game = event.target.value; fsDrafts.upnext.startTime = ''; saveFs(); renderFullTab(true); };
+byId('fsClockLabel').oninput = event => { fsDraft().clockLabel = event.target.value; saveFs(); fsSendPreview(); };
 byId('fsShowLine').onchange = event => { fsDrafts.stats.showLine = event.target.checked; saveFs(); fsSendPreview(); };
 byId('fsPickClear').onclick = () => { fsDrafts.lineup.picks[fsPickKey()] = []; saveFs(); renderFullTab(true); };
 byId('fsSize').onclick = event => {
@@ -1560,6 +1585,7 @@ function entryLabel(entry, short = false) {
   const name = t => (short ? t.short || t.name : t.name);
   return teamTag(a) === teamTag(b) ? `${name(a)} vs. ${name(b)}${teamTag(a) ? ' · ' + teamTag(a) : ''}` : `${teamLabel(a)} vs. ${teamLabel(b)}`;
 }
+const formatTime = hhmm => { const [h, m] = hhmm.split(':').map(Number); return `${(h % 12) || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; };
 function previousEntry() {
   const lineup = GL()?.lineup || [];
   const at = lineup.findIndex(e => e.id === GL().current);
@@ -1581,7 +1607,7 @@ function renderLineup() {
     const shared = teams[0] && teams[1] && teamTag(teams[0]) === teamTag(teams[1]);
     row.innerHTML = `<span class="n">${i + 1}</span>
       <div class="what"><div class="teams">${teams.map((t, side) => `<span class="sw" style="--c:${esc(t?.color || '#666')}"></span><span>${esc(t ? (shared ? t.name : teamLabel(t)) : 'Team not found')}</span>${side ? '' : '<span class="vs">vs.</span>'}`).join('')}${shared && teamTag(teams[0]) ? `<span class="vs">· ${esc(teamTag(teams[0]))}</span>` : ''}</div>
-      <small>${esc(entry.title || (entry.sport === 'football' ? 'Football' : 'Basketball'))}</small></div>
+      <small>${entry.time ? esc(formatTime(entry.time)) + ' · ' : ''}${esc(entry.title || (entry.sport === 'football' ? 'Football' : 'Basketball'))}</small></div>
       <div class="btns">${entry.id === current ? '<span class="tag">ON AIR</span>' : `<button type="button" class="${entry === next ? 'primary' : ''}" data-act="go">${GL().past.some(p => p.lineupId === entry.id) ? 'Go back to this game' : 'Go to this game'}</button>`}
         <button type="button" class="ghost" data-act="up" title="Move up" ${i ? '' : 'disabled'}>↑</button><button type="button" class="ghost" data-act="down" title="Move down" ${i < lineup.length - 1 ? '' : 'disabled'}>↓</button><button type="button" class="ghost" data-act="del" title="Remove">✕</button></div>`;
     const act = name => row.querySelector(`[data-act=${name}]`);
@@ -1613,8 +1639,8 @@ byId('lineupAdd').onsubmit = event => {
   const left = byId('luLeft').value, right = byId('luRight').value;
   if (!left || !right) { toast('Save the teams in Team builder first.', 'error'); return; }
   if (left === right) { toast('Pick two different teams.', 'error'); return; }
-  const entry = {id: uid(), sport: byId('luSport').value, left, right, title: byId('luTitle').value.trim().slice(0, 80)};
-  gamesDoc.commit(d => { d.lineup.push(entry); }).then(() => { byId('luTitle').value = ''; toast('Game added'); }).catch(fail);
+  const entry = {id: uid(), sport: byId('luSport').value, left, right, title: byId('luTitle').value.trim().slice(0, 80), time: byId('luTime').value || ''};
+  gamesDoc.commit(d => { d.lineup.push(entry); }).then(() => { byId('luTitle').value = ''; byId('luTime').value = ''; toast('Game added'); }).catch(fail);
 };
 byId('nextGame').onclick = () => { const next = nextEntry(); if (next) goToGame(next); };
 byId('prevGame').onclick = () => { const prev = previousEntry(); if (prev) goToGame(prev); };

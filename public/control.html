@@ -262,12 +262,16 @@
             <p class="hint" style="margin:8px 0 0" id="fsStatsHint"></p>
           </div>
           <p class="hint" data-for="leaders" style="margin:12px 0 0" id="fsLeadersHint"></p>
-          <div data-for="matchup" class="grid3" style="margin-top:10px">
+          <div data-for="upnext" class="grid3" style="margin-top:10px">
+            <label>Game<select id="fsUpGame"></select></label>
+            <p class="hint" style="grid-column:span 2;align-self:end;margin:0" id="fsUpHint"></p>
+          </div>
+          <div data-for="matchup upnext" class="grid3" style="margin-top:10px">
             <label>Clock<select id="fsClock"><option value="off">No clock</option><option value="start">Count down to the start time</option><option value="game">Show the scorebug's game clock</option></select></label>
             <label id="fsStartWrap">Start time<input type="time" id="fsStart"></label>
             <label>Clock label<input id="fsClockLabel" maxlength="30"></label>
           </div>
-          <p class="hint" data-for="matchup" style="margin:8px 0 0" id="fsClockHint"></p>
+          <p class="hint" data-for="matchup upnext" style="margin:8px 0 0" id="fsClockHint"></p>
           <p class="hint" data-for="matchup" style="margin:12px 0 0">Team names, logos, rankings and records come from the scorebug. Put the event in the headline (Region 5 · Week 9) and the venue in the bottom line.</p>
         </section>
       </section>
@@ -326,6 +330,7 @@
             <label>Left team<select id="luLeft"></select></label>
             <label>Right team<select id="luRight"></select></label>
             <label>Title (fan page)<input id="luTitle" maxlength="80" placeholder="Girls varsity: Homewood vs. Mountain Brook"></label>
+            <label>Start time<input type="time" id="luTime"></label>
             <button class="primary">Add game</button>
           </form>
         </section>

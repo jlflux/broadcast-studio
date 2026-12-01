@@ -278,7 +278,7 @@ a.button:hover{background:var(--button-hi);text-decoration:none}
 .luRow small{display:block;color:var(--sub);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .luRow .btns{display:flex;gap:4px;align-items:center}
 .luRow .tag{font:700 12px "Barlow Condensed",sans-serif;letter-spacing:.08em;padding:2px 7px;border-radius:4px;background:#b3262d;color:#fff}
-.lineupAdd{display:grid;grid-template-columns:130px 1fr 1fr 1.3fr auto;gap:8px;align-items:end;padding-top:12px;border-top:1px solid var(--line)}
+.lineupAdd{display:grid;grid-template-columns:120px 1fr 1fr 1.3fr 110px auto;gap:8px;align-items:end;padding-top:12px;border-top:1px solid var(--line)}
 @media (max-width:1100px){.lineupAdd{grid-template-columns:1fr 1fr}}
 #nextGame{border-color:var(--amber);color:#ffd77a}
 #prevGame{color:var(--sub)}
