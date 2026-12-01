@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0a0f18">
+<title>Live scores</title>
+<link rel="stylesheet" href="/fans.css">
+<script type="module" src="/js/fans.js"></script>
+</head>
+<body>
+<main class="wrap">
+  <header class="top">
+    <img id="brand" alt="" hidden>
+    <div class="titles"><h1 id="title">Live scores</h1><small id="subtitle">Scores and stats</small></div>
+    <span class="pill" id="livePill" hidden>LIVE</span>
+  </header>
+
+  <div id="message" class="message" hidden></div>
+
+  <div id="game" hidden>
+    <section class="board" aria-label="Score">
+      <div class="side left" id="side0">
+        <div class="logo" data-f="logo"></div>
+        <div class="who"><small data-f="record"></small><b data-f="name"></b></div>
+        <div class="score" data-f="score"></div>
+        <div class="extras" data-f="extras"></div>
+      </div>
+      <div class="side right" id="side1">
+        <div class="logo" data-f="logo"></div>
+        <div class="who"><small data-f="record"></small><b data-f="name"></b></div>
+        <div class="score" data-f="score"></div>
+        <div class="extras" data-f="extras"></div>
+      </div>
+    </section>
+    <section class="state" aria-live="polite">
+      <span class="arrow left" id="arrow0" aria-hidden="true">◀</span>
+      <div class="when"><span id="period"></span><span id="clock"></span></div>
+      <span class="arrow right" id="arrow1" aria-hidden="true">▶</span>
+      <div class="situation" id="situation" hidden></div>
+      <div class="status" id="status" hidden></div>
+    </section>
+
+    <a class="watch" id="watch" target="_blank" rel="noopener" hidden>▶ Watch the broadcast</a>
+
+    <section class="last" id="last" hidden><span class="tag">Last play</span><span id="lastText"></span></section>
+
+    <div id="statsArea" hidden>
+      <nav class="tabs" role="tablist">
+        <button role="tab" data-tab="plays" aria-selected="true">Plays</button>
+        <button role="tab" data-tab="box" aria-selected="false">Box score</button>
+        <button role="tab" data-tab="team" aria-selected="false">Team stats</button>
+      </nav>
+
+      <section class="panel" id="tab-plays">
+        <div class="chips"><button data-filter="all" aria-pressed="true">All plays</button><button data-filter="scoring" aria-pressed="false">Scoring</button></div>
+        <ol class="plays" id="plays"></ol>
+        <button class="more" id="morePlays" hidden>Show all plays</button>
+      </section>
+
+      <section class="panel" id="tab-box" hidden>
+        <div class="chips" id="boxTeams"></div>
+        <div id="boxTables"></div>
+      </section>
+
+      <section class="panel" id="tab-team" hidden>
+        <div class="card"><h2>By period</h2><div class="scroll"><table class="line" id="lineScore"></table></div></div>
+        <div class="card"><h2>Team stats</h2><div id="compare"></div></div>
+        <div class="card"><h2>Leaders</h2><div id="leaders"></div></div>
+      </section>
+    </div>
+  </div>
+
+  <footer class="foot"><span id="updated"></span></footer>
+</main>
+</body>
+</html>

@@ -29,7 +29,7 @@ if (!env.SCOREBUG_ADMIN_PASSWORD) {
   console.error('Set SCOREBUG_ADMIN_PASSWORD (20+ characters) before starting, e.g.\n  SCOREBUG_ADMIN_PASSWORD=my-long-password-here npm run local');
   process.exit(1);
 }
-const routes = Object.fromEntries(['doc', 'overlay', 'session', 'feed'].map(route => [route, handler(route, env, () => store)]));
+const routes = Object.fromEntries(['doc', 'overlay', 'session', 'feed', 'fans'].map(route => [route, handler(route, env, () => store)]));
 const rewrites = {'/': '/control.html', '/control': '/control.html', '/overlay': '/overlay.html', '/stats': '/stats.html', '/gamecast': '/gamecast.html', '/spotting': '/spotting.html', '/scoresheet': '/scoresheet.html', '/login': '/login.html'};
 const types = {'.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css',
   '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.json': 'application/json', '.txt': 'text/plain'};
@@ -43,7 +43,7 @@ async function body(request) {
 http.createServer(async (request, response) => {
   try {
     const url = new URL(request.url, `http://${request.headers.host}`);
-    const api = url.pathname.match(/^\/api\/(doc|overlay|session|feed)$/);
+    const api = url.pathname.match(/^\/api\/(doc|overlay|session|feed|fans)$/);
     if (api) {
       const result = await routes[api[1]].fetch(new Request(url, {
         method: request.method, headers: request.headers,
@@ -53,7 +53,8 @@ http.createServer(async (request, response) => {
       response.end(Buffer.from(await result.arrayBuffer()));
       return;
     }
-    const file = path.normalize(path.join(publicDir, rewrites[url.pathname] || url.pathname));
+    const page = /^\/fans(\/[A-Za-z0-9_-]*)?$/.test(url.pathname) ? '/fans.html' : rewrites[url.pathname];
+    const file = path.normalize(path.join(publicDir, page || url.pathname));
     if (!file.startsWith(publicDir)) throw Object.assign(new Error(), {code: 'ENOENT'});
     const data = await readFile(file);
     response.writeHead(200, {'Content-Type': types[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache'});
@@ -63,5 +64,5 @@ http.createServer(async (request, response) => {
     response.end();
   }
 }).listen(port, host, () => {
-  console.log(`Studio running:\n  Control panel  http://localhost:${port}/control\n  Stat keeper    http://localhost:${port}/stats\n  Gamecast       http://localhost:${port}/gamecast\n  Spotting       http://localhost:${port}/spotting\n  Scoresheet     http://localhost:${port}/scoresheet`);
+  console.log(`Studio running:\n  Control panel  http://localhost:${port}/control\n  Stat keeper    http://localhost:${port}/stats\n  Gamecast       http://localhost:${port}/gamecast\n  Spotting       http://localhost:${port}/spotting\n  Scoresheet     http://localhost:${port}/scoresheet\n  Fan page       (link in Setup → Fan page)`);
 });

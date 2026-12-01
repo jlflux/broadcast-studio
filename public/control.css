@@ -262,3 +262,5 @@ span.savedBanner{border-radius:6px;padding:4px 10px;font-size:12.5px;max-width:3
    makes Chrome treat the whole control panel as a login form and offer to
    save other fields (keys to the game, headlines) as usernames. */
 input.masked{-webkit-text-security:disc;text-security:disc}
+a.button{display:inline-flex;align-items:center;min-height:34px;padding:5px 11px;border:1px solid var(--line-hi);border-radius:7px;background:var(--button);color:var(--text);font-weight:650;white-space:nowrap}
+a.button:hover{background:var(--button-hi);text-decoration:none}
