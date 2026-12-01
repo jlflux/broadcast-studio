@@ -44,6 +44,7 @@
       <div class="onAirStrip" aria-label="On air"><span class="airChip" data-chip="graphicLive"><span class="label">Graphic</span><strong id="graphicLive">None</strong><button type="button" id="monitorClearGraphic" class="ghost" title="Clear">✕</button></span><span class="airChip" data-chip="fullLive"><span class="label">Full-screen</span><strong id="fullLive">None</strong><button type="button" id="monitorClearFull" class="ghost" title="Clear">✕</button></span><span class="airChip" data-chip="bannerLive"><span class="label">Banner</span><strong id="bannerLive">None</strong><button type="button" id="monitorClearBanner" class="ghost" title="Clear">✕</button></span><span class="airChip" data-chip="tickerLive"><span class="label">Ticker</span><strong id="tickerLive">Off</strong><button type="button" id="monitorTicker" class="ghost" title="Show">Show</button></span></div>
     </div>
     <div class="row">
+      <button type="button" id="nextGame" class="liveOnly" hidden></button>
       <div class="segmented liveOnly" id="scoringMode" role="group" aria-label="Scoring" title="Score buttons: the big point buttons. Stat keeper: tap players and plays (the score comes from the stats)."><button type="button" data-mode="buttons">Score buttons</button><button type="button" data-mode="stats">Stat keeper</button></div>
       <button type="button" id="previewToggle" class="ghost liveOnly" title="Show the program monitor in a small window">▣ Preview</button>
     </div>
@@ -316,8 +317,20 @@
 
       <!-- TEAMS -->
       <section id="tab-teams" hidden>
+        <section class="card" id="lineupCard">
+          <header><h2>Tonight's games</h2></header>
+          <p class="hint" style="margin-top:0">Set up every game ahead of time. <b>Go to this game</b> saves the one on the scorebug to Past games (with its box score), then loads the next two teams, their rosters, a fresh clock and score, and the fan page title, all in one click.</p>
+          <div id="lineup" class="lineup"></div>
+          <form id="lineupAdd" class="lineupAdd">
+            <label>Sport<select id="luSport"><option value="basketball">Basketball</option><option value="football">Football</option></select></label>
+            <label>Left team<select id="luLeft"></select></label>
+            <label>Right team<select id="luRight"></select></label>
+            <label>Title (fan page)<input id="luTitle" maxlength="80" placeholder="Girls varsity: Homewood vs. Mountain Brook"></label>
+            <button class="primary">Add game</button>
+          </form>
+        </section>
         <section class="card">
-          <header><h2>Today's game</h2><button type="button" id="gsBuilder">Edit saved teams in Team builder →</button></header>
+          <header><h2>Load teams now</h2><button type="button" id="gsBuilder">Edit saved teams in Team builder →</button></header>
           <div class="grid2">
             <label>Left team<select id="gsTeam0"></select><span class="hint" id="gsNote0" style="margin:4px 0 0"></span></label>
             <label>Right team<select id="gsTeam1"></select><span class="hint" id="gsNote1" style="margin:4px 0 0"></span></label>
@@ -328,6 +341,10 @@
           <header><h2>Quick edit: teams on the scorebug</h2><button type="button" id="swapTeams">⇄ Swap sides</button></header>
           <p class="hint" style="margin-top:0">For last-minute changes to this game. Press Save team profile to keep a change for next time.</p>
           <form id="teamForm"><div class="grid2" id="teamEditors"></div><div class="row" style="margin-top:12px"><button class="primary">Apply teams</button></div></form>
+        </section>
+        <section class="card">
+          <header><h2>Past games</h2></header>
+          <div id="pastGames" class="list"></div>
         </section>
       </section>
 
@@ -526,6 +543,7 @@
       <p class="hint" style="margin:0">This is how the photo shows on graphics. If it gets cut off, pick which part to keep.</p></div></div>
   <div class="row"><label class="ghost" style="cursor:pointer">Replace photo<input type="file" accept="image/*" hidden id="bPhotoReplace"></label><button type="button" class="ghost" id="bPhotoRemove">Remove photo</button><button value="ok" class="primary">Done</button></div>
 </form></dialog>
+<dialog id="pastDialog" class="wide"><form method="dialog"><div class="between"><h2 id="pastTitle"></h2><div class="row" style="margin:0"><button type="button" id="pastCsv">CSV</button><button value="close">Close</button></div></div><div id="pastBox" class="pastBox"></div></form></dialog>
 <dialog id="confirmDialog"><form method="dialog"><h2 id="confirmTitle"></h2><p class="muted" id="confirmText"></p><div class="row"><button value="cancel">Cancel</button><button value="ok" class="danger" id="confirmOk">OK</button></div></form></dialog>
 </body>
 </html>

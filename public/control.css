@@ -264,3 +264,22 @@ span.savedBanner{border-radius:6px;padding:4px 10px;font-size:12.5px;max-width:3
 input.masked{-webkit-text-security:disc;text-security:disc}
 a.button{display:inline-flex;align-items:center;min-height:34px;padding:5px 11px;border:1px solid var(--line-hi);border-radius:7px;background:var(--button);color:var(--text);font-weight:650;white-space:nowrap}
 a.button:hover{background:var(--button-hi);text-decoration:none}
+
+/* Tonight's games */
+.lineup{display:grid;gap:6px;margin-bottom:12px}
+.luRow{display:grid;grid-template-columns:28px minmax(0,1fr) auto;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:9px;background:var(--sub-card)}
+.luRow.current{border-color:#b3261e;background:linear-gradient(90deg,#3a1416,var(--sub-card) 60%)}
+.luRow.next{border-color:var(--amber)}
+.luRow .n{font:800 20px "Barlow Condensed",sans-serif;color:var(--sub);text-align:center}
+.luRow .what{min-width:0}
+.luRow .teams{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font:700 18px/1.1 "Barlow Condensed",sans-serif;text-transform:uppercase;letter-spacing:.02em}
+.luRow .sw{width:10px;height:10px;border-radius:50%;background:var(--c);box-shadow:0 0 0 1px #fff3}
+.luRow .vs{color:var(--sub);font-size:14px}
+.luRow small{display:block;color:var(--sub);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.luRow .btns{display:flex;gap:4px;align-items:center}
+.luRow .tag{font:700 12px "Barlow Condensed",sans-serif;letter-spacing:.08em;padding:2px 7px;border-radius:4px;background:#b3262d;color:#fff}
+.lineupAdd{display:grid;grid-template-columns:130px 1fr 1fr 1.3fr auto;gap:8px;align-items:end;padding-top:12px;border-top:1px solid var(--line)}
+@media (max-width:1100px){.lineupAdd{grid-template-columns:1fr 1fr}}
+#nextGame{border-color:var(--amber);color:#ffd77a}
+dialog.wide{width:min(1100px,calc(100% - 24px));max-height:calc(100vh - 40px)}
+.pastBox{margin-top:12px}
