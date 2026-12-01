@@ -25,6 +25,7 @@ const L = () => liveDoc.doc;
 const G = () => L().games[L().sport];
 let overlayKey = '';
 let feedKey = '';
+let fanKey = '';
 
 const fail = error => toast(error.message || String(error), 'error');
 function change(fn, message) {
@@ -72,12 +73,12 @@ function buttons(group, entries, value, pick) {
 const sideOptions = () => [[-1, 'Studio accent'], [0, L().teams[0].name], [1, L().teams[1].name]];
 
 // ── Tabs ────────────────────────────────────────────────────────────────────
-const TABS = ['live', 'stats', 'statgfx', 'graphics', 'full', 'ticker', 'teams', 'builder', 'style', 'scoreboard'];
+const TABS = ['live', 'stats', 'statgfx', 'graphics', 'full', 'ticker', 'teams', 'builder', 'style', 'scoreboard', 'fans'];
 const WIDE_TABS = ['stats', 'builder'];
 let builder = null; // Team builder, set up at startup // these use the full width (no program monitor column)
 // Tabs are grouped: Live · Stats · Graphics · Setup. Each group remembers the
 // page you were last on.
-const GROUPS = {live: ['live'], stats: ['stats', 'statgfx'], graphics: ['graphics', 'full', 'ticker'], setup: ['teams', 'builder', 'style', 'scoreboard']};
+const GROUPS = {live: ['live'], stats: ['stats', 'statgfx'], graphics: ['graphics', 'full', 'ticker'], setup: ['teams', 'builder', 'style', 'scoreboard', 'fans']};
 const groupOf = tab => Object.keys(GROUPS).find(g => GROUPS[g].includes(tab)) || 'live';
 function setTab(tab) {
   if (!TABS.includes(tab)) tab = 'live';
@@ -1652,6 +1653,25 @@ byId('newGame').onclick = async () => {
   change(d => { d.games[sport] = freshGame(sport, d.settings); d.banner = null; d.graphic = null; }, 'New game ready');
 };
 
+// ── Fan page ───────────────────────────────────────────────────────────────
+function renderFans() {
+  const fans = L().fans || {on: false};
+  byId('fansOn').checked = Boolean(fans.on);
+  setText('fansState', fans.on ? 'ON' : 'OFF');
+  byId('fansState').classList.toggle('live', Boolean(fans.on));
+  if (document.activeElement !== byId('fansTitle')) byId('fansTitle').value = fans.title || '';
+  if (document.activeElement !== byId('fansWatch')) byId('fansWatch').value = fans.watchUrl || '';
+}
+const fansChange = (fn, message) => change(d => { d.fans = {on: false, title: '', watchUrl: '', ...d.fans}; fn(d.fans); }, message);
+byId('fansOn').onchange = event => fansChange(f => { f.on = event.target.checked; }, event.target.checked ? 'Fan page is on' : 'Fan page is off');
+byId('fansTitle').onchange = event => fansChange(f => { f.title = event.target.value.trim().slice(0, 80); }, 'Fan page title saved');
+byId('fansWatch').onchange = event => {
+  const value = event.target.value.trim();
+  if (value && !/^https:\/\/[^\s"'<>]+$/.test(value)) { toast('Use a full https:// link', 'error'); return; }
+  fansChange(f => { f.watchUrl = value.slice(0, 300); }, value ? 'Watch link saved' : 'Watch link removed');
+};
+byId('fansCopy').onclick = () => copyText(byId('fansUrl').value, 'Fan page link');
+
 function renderObsLinks() {
   const links = [
     ['Full overlay', 'Scorebug, banner, graphics, ticker, full-screens and wipes', overlayUrl(overlayKey)],
@@ -1954,6 +1974,7 @@ function render() {
   renderGamePicker();
   renderGame();
   renderFeed();
+  renderFans();
   if (!byId('serMap').tBodies[0].children.length || byId('serMap').dataset.sport !== L().sport) {
     byId('serMap').dataset.sport = L().sport;
     renderSerial();
@@ -1974,6 +1995,9 @@ byId('signOut').onclick = signOut;
     if (!session) return;
     overlayKey = session.overlayKey;
     feedKey = session.feedKey;
+    fanKey = session.fanKey || '';
+    byId('fansUrl').value = new URL('/fans/' + fanKey, location.origin).href;
+    byId('fansOpen').href = byId('fansUrl').value;
     byId('feedUrl').value = new URL('/api/feed?key=' + feedKey, location.origin).href;
     await Promise.all([liveDoc.start(), tickerDoc.start(), libraryDoc.start(), statsDoc.start()]);
     if (!liveDoc.ready) throw new Error('Could not load the game. Check the database connection and reload.');

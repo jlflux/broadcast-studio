@@ -53,7 +53,7 @@
     <button data-group="live" aria-current="page">Live</button><button data-group="stats">Stats</button><button data-group="graphics">Graphics</button><button data-group="setup">Setup</button>
   </nav>
   <nav class="tabs subtabs" id="subtabs" aria-label="Pages" hidden>
-    <button data-tab="stats" data-in="stats">Box score &amp; plays</button><button data-tab="statgfx" data-in="stats">Stat graphics</button><button data-tab="graphics" data-in="graphics">Lower thirds</button><button data-tab="full" data-in="graphics">Full-screens</button><button data-tab="ticker" data-in="graphics">Ticker</button><button data-tab="teams" data-in="setup">Teams</button><button data-tab="builder" data-in="setup">Team builder</button><button data-tab="style" data-in="setup">Style</button><button data-tab="scoreboard" data-in="setup">Scoreboard data</button>
+    <button data-tab="stats" data-in="stats">Box score &amp; plays</button><button data-tab="statgfx" data-in="stats">Stat graphics</button><button data-tab="graphics" data-in="graphics">Lower thirds</button><button data-tab="full" data-in="graphics">Full-screens</button><button data-tab="ticker" data-in="graphics">Ticker</button><button data-tab="teams" data-in="setup">Teams</button><button data-tab="builder" data-in="setup">Team builder</button><button data-tab="style" data-in="setup">Style</button><button data-tab="scoreboard" data-in="setup">Scoreboard data</button><button data-tab="fans" data-in="setup">Fan page</button>
   </nav>
   <div class="workspace">
     <div class="editor">
@@ -447,6 +447,21 @@
             </form>
           </section>
         </div>
+      </section>
+
+      <!-- FAN PAGE -->
+      <section id="tab-fans" hidden>
+        <section class="card">
+          <header><h2>Fan page</h2><span class="onair" id="fansState">OFF</span></header>
+          <p class="hint">A live page for fans' phones: score, clock, play-by-play, box score and team stats from the stat keeper. Anyone with the link can see it while it's on. It's read-only, and when it's off the page just says there's no game on.</p>
+          <label class="check" style="margin:10px 0"><input type="checkbox" id="fansOn"> Fan page is on</label>
+          <div class="grid2">
+            <label>Page title<input id="fansTitle" maxlength="80" placeholder="Homewood vs. Mountain Brook"></label>
+            <label>Watch link (optional)<input id="fansWatch" maxlength="300" placeholder="https://… (YouTube, NFHS, etc.)"></label>
+          </div>
+          <label style="display:block;margin-top:10px">Link to share<div class="inline" style="margin-top:4px"><input id="fansUrl" readonly><button type="button" id="fansCopy">Copy</button><a class="button" id="fansOpen" target="_blank" rel="noopener">Open ↗</a></div></label>
+          <p class="hint" style="margin-top:8px">The link stays the same from game to game, so you can pin it on social or print it as a QR code. Team colors and logos come from the scorebug; plays and stats come from the stat keeper.</p>
+        </section>
       </section>
 
       <section id="tab-scoreboard" hidden>
