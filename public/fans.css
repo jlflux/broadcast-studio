@@ -68,7 +68,7 @@ h1,h2,h3{margin:0}
 .plays{list-style:none;margin:0;padding:0;border-radius:14px;overflow:hidden;border:1px solid var(--line);background:var(--card)}
 .plays li{display:grid;grid-template-columns:62px 1fr auto;gap:10px;align-items:center;padding:10px 12px;border-top:1px solid var(--line);border-left:4px solid var(--team)}
 .plays li:first-child{border-top:0}
-.plays li.scoring{background:linear-gradient(90deg,color-mix(in srgb,var(--team) 16%,transparent),transparent 60%)}
+.plays li.scoring{background:linear-gradient(90deg,transparent,transparent 60%);background:linear-gradient(90deg,color-mix(in srgb,var(--team) 16%,transparent),transparent 60%)}
 .plays li.empty{display:block;border-left:0;color:var(--sub);text-align:center;padding:20px}
 .plays .when{display:block;font:600 13px/1.2 var(--display);color:var(--sub);font-variant-numeric:tabular-nums;letter-spacing:.02em}
 .plays .what{font-size:14px;line-height:1.3}
