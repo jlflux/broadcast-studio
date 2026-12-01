@@ -941,9 +941,9 @@ function renderStatGraphics(force = false) {
   sgSendPreview();
 }
 
-// Where stat graphics show: out of the team's side of the scorebug, above the
-// bug, or as a lower third. Team graphics (both teams) can't come from one side.
-let sgPlace = ['team', 'bug', 'lower'].includes(local.get('sgPlace', 'team')) ? local.get('sgPlace', 'team') : 'team';
+// Where stat graphics show: out from the team's end of the scorebug, or above
+// the bug. Team graphics (both teams) can't come from one side.
+let sgPlace = local.get('sgPlace', 'team') === 'bug' ? 'bug' : 'team';
 const withPlace = graphic => ({...graphic, place: sgPlace === 'team' && !(graphic.type === 'player' && graphic.side >= 0) ? 'bug' : sgPlace});
 function renderSgPlace() { $$('#sgPlace [data-place]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.place === sgPlace))); }
 byId('sgPlace').onclick = event => {
