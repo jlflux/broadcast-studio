@@ -1,3 +1,4 @@
+import './compat.js';
 // Shared browser helpers: DOM shortcuts, clocks, colors, images, and Doc — a
 // synced JSON document that polls the API and commits changes with
 // optimistic concurrency (retrying on conflict against the newest copy).

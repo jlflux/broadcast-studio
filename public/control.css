@@ -6,7 +6,7 @@
 .workspace{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(320px,1fr);gap:14px;padding-bottom:24px;align-items:start}
 .workspace>*{min-width:0}
 body.football .hoops,body.basketball .football{display:none!important}
-.teamCard{border-top:4px solid var(--team-color,#8a9099);margin-bottom:12px;border-color:color-mix(in srgb,var(--team-color,#8a9099) 30%,var(--line));background:linear-gradient(180deg,color-mix(in srgb,var(--team-color,#8a9099) 24%,var(--card)) 0,var(--card) 130px)}
+.teamCard{border-top:4px solid var(--team-color,#8a9099);margin-bottom:12px;border-color:var(--line);border-color:color-mix(in srgb,var(--team-color,#8a9099) 30%,var(--line));background:linear-gradient(180deg,var(--card) 0,var(--card) 130px);background:linear-gradient(180deg,color-mix(in srgb,var(--team-color,#8a9099) 24%,var(--card)) 0,var(--card) 130px)}
 .teamCard h3{font:800 20px/1.1 "Barlow Condensed",sans-serif;text-transform:uppercase;letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .scoreLine{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:2px 0 8px}
 .scoreLine .readout{font-size:60px;line-height:1}
