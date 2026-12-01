@@ -6,7 +6,7 @@
 .workspace{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(320px,1fr);gap:14px;padding-bottom:24px;align-items:start}
 .workspace>*{min-width:0}
 body.football .hoops,body.basketball .football{display:none!important}
-.teamCard{border-top:4px solid var(--team-color,#7d8ea6);margin-bottom:12px}
+.teamCard{border-top:4px solid var(--team-color,#8a9099);margin-bottom:12px;border-color:color-mix(in srgb,var(--team-color,#8a9099) 30%,var(--line));background:linear-gradient(180deg,color-mix(in srgb,var(--team-color,#8a9099) 24%,var(--card)) 0,var(--card) 130px)}
 .teamCard h3{font:800 20px/1.1 "Barlow Condensed",sans-serif;text-transform:uppercase;letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .scoreLine{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:2px 0 8px}
 .scoreLine .readout{font-size:60px;line-height:1}
@@ -14,20 +14,20 @@ body.football .hoops,body.basketball .football{display:none!important}
 .pointButtons{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
 .pointButtons button{min-height:42px;font-size:16px;padding:0}
 .counter{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:8px;padding-top:8px;border-top:1px solid var(--line)}
-.counter>span{color:#c6d1de}
+.counter>span{color:#ced2d6}
 .counter div{display:flex;gap:6px;align-items:center}
 .counter button{width:34px;padding:0}
 .counter output{min-width:24px;text-align:center;font-weight:800;font-size:16px}
 .counter .bonusTag{font-size:10px;font-weight:800;background:var(--amber);color:var(--amber-ink);border-radius:3px;padding:1px 5px}
 .readout+.row{margin-top:6px}
 #downButtons button{min-width:64px}
-.monitorFrame{position:relative;aspect-ratio:16/9;border:1px solid #475870;border-radius:8px;overflow:hidden;background:#1b2533 repeating-conic-gradient(#202c3c 0 25%,#1b2533 0 50%) 0 0/24px 24px}
+.monitorFrame{position:relative;aspect-ratio:16/9;border:1px solid #545a63;border-radius:8px;overflow:hidden;background:#23262b repeating-conic-gradient(#292d33 0 25%,#23262b 0 50%) 0 0/24px 24px}
 .monitorFrame iframe{position:absolute;inset:0;width:100%;height:100%;border:0;pointer-events:none}
 .onAirLine{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;padding-top:9px;border-top:1px solid var(--line)}
 .onAirLine strong{display:block;overflow-wrap:anywhere;font-size:13px}
 .keyList{display:flex;flex-wrap:wrap;gap:8px 14px}
 fieldset{border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin:0}
-legend{font-size:12px;color:#c1cddb;padding:0 4px}
+legend{font-size:12px;color:#c9ced3;padding:0 4px}
 .gRowEdit{display:grid;grid-template-columns:1fr 2fr 1fr 30px;gap:6px;margin-bottom:6px}
 .gRowEdit.single{grid-template-columns:2fr 1fr 30px}
 #gImagePreview{height:40px;max-width:80px;object-fit:contain;border-radius:4px;background:#0006}
@@ -37,7 +37,7 @@ legend{font-size:12px;color:#c1cddb;padding:0 4px}
 .listRow strong{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .listRow img{width:30px;height:30px;object-fit:contain}
 .listRow code{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--sub);font-size:11.5px}
-.teamEdit{display:grid;gap:8px;border-top:4px solid var(--team-color,#7d8ea6)}
+.teamEdit{display:grid;gap:8px;border-top:4px solid var(--team-color,#8a9099)}
 .teamEdit .grid2{gap:8px}
 .colorPair{display:flex;gap:6px;align-items:center;margin-top:4px}
 .colorPair input[type=text]{font-family:ui-monospace,monospace;font-size:12px}
@@ -50,10 +50,10 @@ legend{font-size:12px;color:#c1cddb;padding:0 4px}
 #tGames .lg{width:70px}
 .sheetRow{display:grid;grid-template-columns:140px 1fr 34px;gap:6px}
 .hex{display:flex;flex-wrap:wrap;gap:3px;font:12px ui-monospace,Menlo,monospace;min-height:24px}
-.hex span{display:inline-grid;place-items:center;width:30px;height:34px;background:#0a111b;border:1px solid var(--line);border-radius:4px;position:relative;padding-top:10px}
-.hex span::before{content:attr(data-i);position:absolute;top:1px;font-size:8.5px;color:#6f8099}
+.hex span{display:inline-grid;place-items:center;width:30px;height:34px;background:#111214;border:1px solid var(--line);border-radius:4px;position:relative;padding-top:10px}
+.hex span::before{content:attr(data-i);position:absolute;top:1px;font-size:8.5px;color:#7d838b}
 .hex span.hot{background:#3a3214;border-color:var(--amber);color:#ffd77a}
-.hex span.mapped{border-color:#4c7cc2}
+.hex span.mapped{border-color:#7b8593}
 .hexAscii{margin-top:6px;font:12px ui-monospace,monospace;color:var(--sub);word-break:break-all}
 #serMap input,#serMap select{min-height:30px!important;padding:3px 6px!important}
 #serMap td:nth-child(2) input,#serMap td:nth-child(3) input{width:70px}
@@ -67,7 +67,7 @@ legend{font-size:12px;color:#c1cddb;padding:0 4px}
 .sgGrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:12px;align-items:start}
 .sgGrid>.card{margin-bottom:12px}
 .sgPlayers{display:grid;gap:12px}
-.sgTeam h3{font:800 16px/1.1 "Barlow Condensed",sans-serif;text-transform:uppercase;letter-spacing:.03em;border-left:4px solid var(--c,#7d8ea6);padding-left:7px;margin-bottom:6px}
+.sgTeam h3{font:800 16px/1.1 "Barlow Condensed",sans-serif;text-transform:uppercase;letter-spacing:.03em;border-left:4px solid var(--c,#8a9099);padding-left:7px;margin-bottom:6px}
 .sgTeam .chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px}
 .sgTeam .chips button{display:flex;align-items:center;gap:6px;justify-content:space-between;text-align:left;min-height:38px}
 .sgTeam .chips button b{color:var(--amber);font-variant-numeric:tabular-nums}
@@ -116,11 +116,11 @@ body.wideTab .workspace>aside{display:none}
 .rosterList{display:grid;gap:4px;margin-top:10px;max-height:520px;overflow:auto}
 .rosterRow{display:grid;grid-template-columns:44px 56px 1fr 64px 60px 30px;gap:5px;align-items:center}
 .rosterRow input{min-height:30px!important;padding:3px 6px!important}
-.rosterRow .thumb{width:44px;height:44px;border-radius:5px;background:#0a111b;border:1px dashed var(--line-hi);display:grid;place-items:center;cursor:pointer;overflow:hidden;color:var(--sub);font-size:18px}
+.rosterRow .thumb{width:44px;height:44px;border-radius:5px;background:#111214;border:1px dashed var(--line-hi);display:grid;place-items:center;cursor:pointer;overflow:hidden;color:var(--sub);font-size:18px}
 .rosterRow .thumb img{width:44px;height:44px;object-fit:cover;display:block}
 button.thumb{padding:0;min-height:0;border-style:solid}
 .photoEdit{display:grid;grid-template-columns:170px minmax(0,1fr);gap:16px;align-items:start}
-.photoSquare{width:170px;height:188px;border-radius:8px;overflow:hidden;background:#0a111b;border:1px solid var(--line-hi)}
+.photoSquare{width:170px;height:188px;border-radius:8px;overflow:hidden;background:#111214;border:1px solid var(--line-hi)}
 .photoSquare img{width:100%;height:100%;object-fit:cover;display:block}
 @media(max-width:900px){.builder{grid-template-columns:1fr}.builderList{position:static;max-height:none}}
 
@@ -148,7 +148,7 @@ body.liveTab .workspace{grid-template-columns:minmax(0,1fr)}
 .gsPeriod .periodRow{display:grid;gap:6px}
 .gsPeriod #nextPeriod{min-height:28px;padding:0 10px;font-size:13px}
 .gsPeriod .segmented{display:flex;flex-wrap:nowrap}
-.gsPeriod .segmented button{flex:1 1 auto;min-width:0;padding:0 5px;min-height:34px;font-size:12.5px}
+.gsPeriod .segmented button{flex:1 1 auto;min-width:0;padding:0 5px;min-height:34px;font-size:14px}
 .clockShow{gap:4px 14px;font-size:12.5px;color:var(--sub)}
 .gsClock{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-areas:"head head" "read btns" "set set";column-gap:12px;align-items:center;align-content:start}
 .gsClock>.between{grid-area:head}
@@ -203,7 +203,7 @@ body.scoreStats .gameSide .teamCard .pointButtons button[data-points="3"],body.s
 /* ── Top: on-air chips, preview window, grouped tabs, menus ──────────────── */
 .onAirStrip{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-left:6px}
 .airChip{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 4px 0 10px;border:1px solid var(--line);border-radius:8px;background:var(--sub-card);color:var(--sub);font-size:13px;white-space:nowrap}
-.airChip .label{margin:0;font-size:10.5px;letter-spacing:.06em}
+.airChip .label{margin:0;font-size:13px;letter-spacing:.07em}
 .airChip strong{font-weight:600;max-width:150px;overflow:hidden;text-overflow:ellipsis}
 .airChip button{min-height:26px;height:26px;padding:0 8px;font-size:12px}
 .airChip:not(.on) strong{opacity:.55}
@@ -230,7 +230,7 @@ nav.subtabs button[aria-current="page"]{border-color:var(--amber);color:var(--am
 nav.subtabs button[aria-current="page"]::after{display:none}
 
 details.menu{position:relative}
-details.menu>summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;min-height:36px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--sub-card);color:var(--text);font-weight:600;font-size:14px;user-select:none}
+details.menu>summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;min-height:36px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--sub-card);color:var(--text);font:700 15px "Barlow Condensed",Arial Narrow,sans-serif;letter-spacing:.05em;text-transform:uppercase;user-select:none}
 details.menu>summary::-webkit-details-marker{display:none}
 details.menu[open]>summary{border-color:var(--amber)}
 .popCard{position:absolute;right:0;top:calc(100% + 6px);z-index:60;background:var(--card);border:1px solid var(--line-hi);border-radius:10px;box-shadow:0 16px 40px #000b;padding:10px;min-width:240px}
@@ -245,7 +245,7 @@ details.menu[open]>summary{border-color:var(--amber)}
 .savedBanner{--bn:var(--sub-card);--bn-ink:var(--text);background:var(--bn);color:var(--bn-ink);font-weight:800;text-transform:uppercase;letter-spacing:.03em;border-color:transparent}
 span.savedBanner{border-radius:6px;padding:4px 10px;font-size:12.5px;max-width:320px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bnPreviewWrap{display:grid;gap:4px}
-.bnPreview{display:flex;align-items:center;justify-content:center;gap:12px;min-height:52px;padding:6px 24px;border-radius:9px;background:linear-gradient(180deg,var(--bn,#f2a900),var(--bn-dark,#ae7900));color:var(--bn-ink,#111);font:800 26px/1.1 "Barlow Condensed",sans-serif;letter-spacing:.05em;text-transform:uppercase;text-align:center;max-width:720px}
+.bnPreview{display:flex;align-items:center;justify-content:center;gap:12px;min-height:52px;padding:6px 24px;border-radius:9px;background:linear-gradient(180deg,var(--bn,#f0b24a),var(--bn-dark,#b07e22));color:var(--bn-ink,#111);font:800 26px/1.1 "Barlow Condensed",sans-serif;letter-spacing:.05em;text-transform:uppercase;text-align:center;max-width:720px}
 .bnPreview img{height:32px;max-width:180px;object-fit:contain}
 
 /* Full-screens tab */
@@ -254,8 +254,8 @@ span.savedBanner{border-radius:6px;padding:4px 10px;font-size:12.5px;max-width:3
 .fsPicks button b{font-variant-numeric:tabular-nums;min-width:22px;text-align:right}
 .fsPicks button small{color:var(--sub);font-weight:600}
 .fsPicks button i{font-style:normal;background:var(--amber);color:var(--amber-ink);border-radius:50%;width:20px;height:20px;display:grid;place-items:center;font-size:11px;font-weight:800}
-#tab-full .monitorFrame{background:#05080d}
-.brandPreview{height:34px;max-width:140px;object-fit:contain;background:#0a111b;border:1px solid var(--line);border-radius:6px;padding:3px}
+#tab-full .monitorFrame{background:#08090a}
+.brandPreview{height:34px;max-width:140px;object-fit:contain;background:#111214;border:1px solid var(--line);border-radius:6px;padding:3px}
 #obsScenes button{min-width:90px}
 
 /* The OBS password is a plain text box drawn as dots. A real password field
