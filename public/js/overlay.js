@@ -445,13 +445,19 @@ function layoutTeamGfx(g) {
   if (!panel || !photo || !strip) return;
   const px = n => Math.round(n) + 'px';
   const put = (el, from, to) => { el.style.left = px(Math.min(from, to)); el.style.width = px(Math.abs(to - from)); };
-  const tuck = 20; // the strip starts under the bug's rounded end
+  // The bar runs straight out of the bug: it starts under the bug's rounded
+  // end (so the corners fill in) and carries the name; the photo stands at
+  // its far end and the stats sit on top between the bug and the photo.
+  const tuck = 24;
   const at = n => g.edge + g.dir * n;
+  const stripW = g.extW - g.photoW;
   put(strip, at(-tuck), at(g.extW));
-  strip.style[g.side ? 'paddingLeft' : 'paddingRight'] = px(tuck + g.photoW + 16);
+  strip.style.paddingLeft = strip.style.paddingRight = '';
+  strip.style[g.side ? 'paddingLeft' : 'paddingRight'] = px(tuck + 18);
+  strip.style[g.side ? 'paddingRight' : 'paddingLeft'] = px(g.photoW + 18);
   Object.assign(strip.style, {top: px(g.b.top), height: px(g.height)});
-  put(photo, at(0), at(g.photoW));
-  put(panel, at(g.photoW), at(g.extW));
+  put(photo, at(stripW), at(g.extW));
+  put(panel, at(0), at(stripW));
   const panelH = panel.offsetHeight;
   // Stats on the strip's outer part (above it, or below a bug at the top of the
   // screen); the photo column runs the panel's height plus the bug's.

@@ -370,10 +370,13 @@ html,body{width:100%;height:100%;margin:0;overflow:hidden;background:transparent
 #bug{z-index:2}
 #teamGfx{position:absolute;inset:0;z-index:1;pointer-events:none;color:#fff}
 #teamGfx>*{position:absolute;box-sizing:border-box}
-.tgStrip{display:flex;align-items:center;padding:0 22px;background:linear-gradient(90deg,var(--team),var(--team-dark));color:var(--team-ink);box-shadow:0 10px 26px #0008,inset 0 1px 0 #ffffff30;border-radius:14px 0 0 14px;animation:tgOut0 .4s cubic-bezier(.2,.8,.2,1) both}
-.side1 .tgStrip{background:linear-gradient(270deg,var(--team),var(--team-dark));border-radius:0 14px 14px 0;animation-name:tgOut1}
+.tgStrip{display:flex;align-items:center;background:linear-gradient(270deg,var(--team),var(--team-dark));color:var(--team-ink);box-shadow:0 10px 26px #0008,inset 0 1px 0 #ffffff30;border-radius:14px 0 0 14px;animation:tgOut0 .4s cubic-bezier(.2,.8,.2,1) both}
+.side1 .tgStrip{justify-content:flex-end;text-align:right;background:linear-gradient(90deg,var(--team),var(--team-dark));border-radius:0 14px 14px 0;animation-name:tgOut1}
+.side1 .tgLine{justify-content:flex-end}
 .tgStrip::after{content:"";position:absolute;inset:auto 0 0;height:4px;background:var(--team-acc);border-radius:inherit;opacity:.9}
-.tgPhoto{z-index:2;overflow:hidden;background:linear-gradient(180deg,color-mix(in srgb,var(--team) 70%,#fff),var(--team) 45%,var(--team-dark));box-shadow:0 8px 22px #0007;border-radius:10px 10px 0 0;animation:tgRise .42s .12s cubic-bezier(.2,.8,.2,1) both}
+.tgPhoto{z-index:2;overflow:hidden;background:linear-gradient(180deg,color-mix(in srgb,var(--team) 70%,#fff),var(--team) 45%,var(--team-dark));box-shadow:0 8px 22px #0007;animation:tgRise .42s .12s cubic-bezier(.2,.8,.2,1) both}
+.side0 .tgPhoto{border-radius:14px 0 0 14px}
+.side1 .tgPhoto{border-radius:0 14px 14px 0}
 .tgPhoto img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center top}
 .tgPhoto img.logo{inset:12% 12% auto;width:76%;height:auto;max-height:55%;object-fit:contain;filter:drop-shadow(0 4px 10px #0007)}
 .tgNum{position:absolute;inset:auto 0 14px;text-align:center;font-weight:800;font-size:40px;line-height:1;color:var(--team-ink);text-shadow:0 2px 8px #0006}
@@ -383,12 +386,13 @@ html,body{width:100%;height:100%;margin:0;overflow:hidden;background:transparent
 .tgName{font-size:46px;font-weight:800;line-height:1.02;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-shadow:0 2px 6px #0005}
 .tgNumber{font-size:28px;font-weight:800;opacity:.85}
 .tgPanel{padding:10px 18px 12px;background:linear-gradient(180deg,#141a24f2,#0b0f16f5);border-top:4px solid var(--team);box-shadow:0 -8px 26px #0007,inset 0 1px 0 #ffffff14;animation:tgRise .42s .2s cubic-bezier(.2,.8,.2,1) both}
-.side0 .tgPanel{border-radius:12px 0 0 0}
-.side1 .tgPanel{border-radius:0 12px 0 0}
+.side0 .tgPanel{border-radius:0 12px 0 0}
+.side1 .tgPanel{border-radius:12px 0 0 0}
+.side1 .tgRow{flex-direction:row-reverse;text-align:right}
 .top .tgPanel{border-top:0;border-bottom:4px solid var(--team);animation-name:tgDrop}
-.side0.top .tgPanel{border-radius:0 0 0 12px}
-.side1.top .tgPanel{border-radius:0 0 12px 0}
-.top .tgPhoto{border-radius:0 0 10px 10px;animation-name:tgDrop}
+.side0.top .tgPanel{border-radius:0 0 12px 0}
+.side1.top .tgPanel{border-radius:0 0 0 12px}
+.top .tgPhoto{animation-name:tgDrop}
 .tgRow{display:flex;align-items:baseline;gap:14px;padding:5px 2px}
 .tgRow+.tgRow{border-top:1px solid #ffffff1a}
 .tgVal{min-width:96px;font-size:44px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
@@ -400,3 +404,5 @@ html,body{width:100%;height:100%;margin:0;overflow:hidden;background:transparent
 /* The bar grows outward from the bug's end. */
 @keyframes tgOut0{from{clip-path:inset(0 0 0 100%)}to{clip-path:inset(0 0 0 0)}}
 @keyframes tgOut1{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+.side0 .tgStrip::after{right:24px;border-radius:0 0 0 14px}
+.side1 .tgStrip::after{left:24px;border-radius:0 0 14px 0}
