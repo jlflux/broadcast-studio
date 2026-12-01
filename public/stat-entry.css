@@ -1,16 +1,19 @@
 /* Stat entry (players, action pad, play dialog): stat keeper page and control panel Live tab */
-.side{background:var(--card);border:1px solid var(--line);border-top:4px solid var(--team,#7d8ea6);border-radius:var(--radius);padding:10px}
+.side{--team-c:var(--team,#8a9099);background:linear-gradient(180deg,color-mix(in srgb,var(--team-c) 24%,var(--card)) 0,var(--card) 130px);border:1px solid color-mix(in srgb,var(--team-c) 30%,var(--line));border-top:4px solid var(--team-c);border-radius:var(--radius);padding:10px;box-shadow:inset 0 1px 0 #ffffff12,0 10px 26px #0007}
 .side h2{font:800 20px "Barlow Condensed",sans-serif;text-transform:uppercase;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center}
 .players{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:6px}
-.player{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:6px;text-align:left;min-height:48px;padding:4px 8px;white-space:normal;line-height:1.1}
+.player{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:6px;text-align:left;min-height:48px;padding:4px 8px 4px 11px;white-space:normal;line-height:1.1;
+  background:linear-gradient(100deg,color-mix(in srgb,var(--team-c) 34%,var(--button)) 0,var(--button) 62%);border-color:color-mix(in srgb,var(--team-c) 30%,var(--line-hi));box-shadow:inset 4px 0 0 var(--team-c),inset 0 1px 0 #ffffff10}
+.player:hover{background:linear-gradient(100deg,color-mix(in srgb,var(--team-c) 48%,var(--button-hi)) 0,var(--button-hi) 70%)}
 .player b{font:800 22px "Barlow Condensed",sans-serif;min-width:28px;text-align:center}
-.player span{font-size:12.5px;overflow:hidden}
+.player span{font-size:14.5px;line-height:1.02;letter-spacing:0;overflow:hidden;overflow-wrap:anywhere}
 .player small{display:block;color:var(--sub);font-size:11px}
-.player.sel{background:var(--amber);color:var(--amber-ink);border-color:var(--amber)}
-.player.sel small{color:#3b2c05}
+.player.sel{background:linear-gradient(180deg,color-mix(in srgb,var(--team-c) 80%,#fff),var(--team-c) 45%,color-mix(in srgb,var(--team-c) 70%,#000));color:var(--team-ink,#fff);border-color:var(--amber);box-shadow:0 0 0 2px var(--amber),0 0 18px color-mix(in srgb,var(--team-c) 70%,transparent)}
+.player.sel small{color:inherit;opacity:.75}
 .teamActs{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
-.pad{position:sticky;top:76px;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:12px}
-.selected{font:700 18px "Barlow Condensed",sans-serif;text-transform:uppercase;letter-spacing:.02em;text-align:center;padding:8px;border-radius:7px;background:#0a111b;border:1px dashed var(--line-hi);margin-bottom:10px;min-height:42px}
+.teamActs button{border-color:color-mix(in srgb,var(--team-c) 35%,var(--line-hi))}
+.pad{position:sticky;top:76px;background:linear-gradient(180deg,#ffffff08,#ffffff00 160px),var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:12px;box-shadow:inset 0 1px 0 #ffffff10,0 10px 26px #0007}
+.selected{font:700 18px "Barlow Condensed",sans-serif;text-transform:uppercase;letter-spacing:.02em;text-align:center;padding:8px;border-radius:7px;background:#111214;border:1px dashed var(--line-hi);margin-bottom:10px;min-height:42px}
 .selected.on{border-style:solid;border-color:var(--amber);color:#ffd77a}
 .actions{display:grid;grid-template-columns:repeat(2,1fr);gap:7px}
 .actions .groupLabel{grid-column:1/-1;font-size:11px;font-weight:750;letter-spacing:.06em;color:var(--sub);text-transform:uppercase;margin-top:4px}

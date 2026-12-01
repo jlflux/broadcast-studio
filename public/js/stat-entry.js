@@ -2,7 +2,7 @@
 // the control panel's Live tab. Logs plays to the stats doc, time-stamps them
 // from the scorebug clock, and sends the score (and basketball team fouls)
 // to the scorebug.
-import {$, $$, byId, esc, remaining, serverNow, setText, toast, uid} from './common.js';
+import {$, $$, byId, esc, readable, remaining, serverNow, setText, toast, uid} from './common.js';
 import {describe, points, score, teamFouls} from './stats-engine.js';
 
 const DIALOG = `<dialog id="playDialog"><form method="dialog" id="playForm"><h2 id="playTitle"></h2><div id="playFields" class="stack"></div><div class="row"><button value="cancel" formnovalidate>Cancel</button><button value="ok" class="primary" id="playSave">Save play</button></div></form></dialog>`;
@@ -218,7 +218,10 @@ export function createStatEntry({statsDoc, liveDoc, els, fallbackPeriod = () => 
     const sport = S().sport;
     [0, 1].forEach(team => {
       const side = els['side' + team];
-      if (liveDoc.ready) side.style.setProperty('--team', L().teams[team].color);
+      if (liveDoc.ready) {
+        side.style.setProperty('--team', L().teams[team].color);
+        side.style.setProperty('--team-ink', readable(L().teams[team].color));
+      }
       const players = S().teams[team].players;
       side.innerHTML = `${headers ? `<h2><span>${esc(teamName(team))}</span><span class="readout" style="font-size:30px">${score(sport, S().events)[team]}</span></h2>` : ''}
         <div class="players">${players.length ? players.map(p => `<button type="button" class="player ${selected?.id === p.id ? 'sel' : ''}" data-id="${esc(p.id)}"><b>${esc(p.num)}</b><span>${esc(p.name)}<small>${esc(p.pos || '')}</small></span></button>`).join('') : `<p class="muted">No roster yet. ${esc(rosterHint)}</p>`}</div>
