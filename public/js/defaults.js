@@ -89,4 +89,9 @@ export function defaultGamecast() {
   return {schema: 1, state: null, log: [], lastPlay: null, view: null, cue: {seq: 0}};
 }
 
-export const DEFAULT_DOCS = {live: defaultLive, ticker: defaultTicker, library: defaultLibrary, stats: defaultStats, gamecast: defaultGamecast};
+// Tonight's games, queued ahead, and finished games kept with their stats.
+export function defaultGames() {
+  return {schema: 1, lineup: [], current: '', past: []};
+}
+
+export const DEFAULT_DOCS = {live: defaultLive, ticker: defaultTicker, library: defaultLibrary, stats: defaultStats, gamecast: defaultGamecast, games: defaultGames};

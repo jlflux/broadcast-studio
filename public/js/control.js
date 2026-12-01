@@ -12,7 +12,7 @@ import {ENCODINGS, FIELDS, SerialReader, decodeRaw, interpret, parseHex} from '.
 import {roleOf} from './feed.js';
 import {coverAt, fullUp, newTransition} from './transitions.js';
 import {LOWER_KINDS} from './full-layer.js';
-import {linkRosters, playsSport, rosterFor, savedTeamFor, sortTeams, teamLabel} from './teams.js';
+import {linkRosters, playsSport, rosterFor, savedTeamFor, sortTeams, teamLabel, teamTag} from './teams.js';
 import {CLOCK_LABEL, FULL_KINDS, LINEUP_MAX, autoKicker, defaultFullDrafts, keysFull, leadersFull, lineupFull, matchupFull, statsFull} from './fullscreens.js';
 import {ObsLink} from './obs.js';
 
@@ -20,6 +20,7 @@ import {ObsLink} from './obs.js';
 const liveDoc = new Doc('live', {onChange: () => render(), interval: 800});
 const tickerDoc = new Doc('ticker', {onChange: () => renderTicker(), interval: 5000});
 const libraryDoc = new Doc('library', {onChange: () => renderLibrary(), interval: 6000});
+const gamesDoc = new Doc('games', {onChange: () => renderLineup(), interval: 3000});
 const statsDoc = new Doc('stats', {onChange: () => { renderStatsLinks(); renderStatGraphics(); renderFullTab(); renderGame(); renderBoxTab(); if (liveDoc.ready) renderTeamEditors(); }, interval: 1500});
 const L = () => liveDoc.doc;
 const G = () => L().games[L().sport];
@@ -1547,6 +1548,154 @@ byId('gsLoad').onclick = async () => {
 };
 byId('gsBuilder').onclick = () => setTab('builder');
 
+// ── Tonight's games ─────────────────────────────────────────────────────────
+// Queue games ahead; one click archives the game on the scorebug (with its
+// stats) and loads the next one: teams, rosters, fresh clock, fan page title.
+const GL = () => gamesDoc.doc;
+const libTeam = id => (libraryDoc.doc?.teams || []).find(t => t.id === id);
+// "Homewood vs. Mountain Brook · Girls basketball" when both teams share the tag.
+function entryLabel(entry, short = false) {
+  const [a, b] = [entry.left, entry.right].map(libTeam);
+  if (!a || !b) return [a, b].map(t => (t ? teamLabel(t) : 'Team not found')).join(' vs. ');
+  const name = t => (short ? t.short || t.name : t.name);
+  return teamTag(a) === teamTag(b) ? `${name(a)} vs. ${name(b)}${teamTag(a) ? ' · ' + teamTag(a) : ''}` : `${teamLabel(a)} vs. ${teamLabel(b)}`;
+}
+function nextEntry() {
+  const lineup = GL()?.lineup || [];
+  const at = lineup.findIndex(e => e.id === GL().current);
+  return lineup[at + 1] || null;
+}
+function renderLineup() {
+  if (!gamesDoc.ready || !liveDoc.ready) return;
+  const {lineup, current} = GL();
+  const next = nextEntry();
+  byId('lineup').replaceChildren(...(lineup.length ? lineup.map((entry, i) => {
+    const row = document.createElement('div');
+    row.className = `luRow ${entry.id === current ? 'current' : ''} ${entry === next ? 'next' : ''}`;
+    const teams = [entry.left, entry.right].map(libTeam);
+    const shared = teams[0] && teams[1] && teamTag(teams[0]) === teamTag(teams[1]);
+    row.innerHTML = `<span class="n">${i + 1}</span>
+      <div class="what"><div class="teams">${teams.map((t, side) => `<span class="sw" style="--c:${esc(t?.color || '#666')}"></span><span>${esc(t ? (shared ? t.name : teamLabel(t)) : 'Team not found')}</span>${side ? '' : '<span class="vs">vs.</span>'}`).join('')}${shared && teamTag(teams[0]) ? `<span class="vs">· ${esc(teamTag(teams[0]))}</span>` : ''}</div>
+      <small>${esc(entry.title || (entry.sport === 'football' ? 'Football' : 'Basketball'))}</small></div>
+      <div class="btns">${entry.id === current ? '<span class="tag">ON AIR</span>' : `<button type="button" class="${entry === next ? 'primary' : ''}" data-act="go">Go to this game</button>`}
+        <button type="button" class="ghost" data-act="up" title="Move up" ${i ? '' : 'disabled'}>↑</button><button type="button" class="ghost" data-act="down" title="Move down" ${i < lineup.length - 1 ? '' : 'disabled'}>↓</button><button type="button" class="ghost" data-act="del" title="Remove">✕</button></div>`;
+    const act = name => row.querySelector(`[data-act=${name}]`);
+    if (act('go')) act('go').onclick = () => goToGame(entry);
+    const move = by => gamesDoc.commit(d => { const at = d.lineup.findIndex(e => e.id === entry.id); const [x] = d.lineup.splice(at, 1); d.lineup.splice(at + by, 0, x); }).catch(fail);
+    act('up').onclick = () => move(-1);
+    act('down').onclick = () => move(1);
+    act('del').onclick = () => gamesDoc.commit(d => { d.lineup = d.lineup.filter(e => e.id !== entry.id); if (d.current === entry.id) d.current = ''; }).catch(fail);
+    return row;
+  }) : [Object.assign(document.createElement('p'), {className: 'muted', textContent: 'No games lined up. Add tonight\'s games below.'})]));
+  // Team pickers for the add form follow the chosen sport.
+  const sport = byId('luSport').value;
+  const teams = (libraryDoc.doc?.teams || []).filter(t => playsSport(t, sport));
+  const entries = teams.length ? teams.map(t => [t.id, teamLabel(t)]) : [['', `No saved ${sport} teams yet`]];
+  options(byId('luLeft'), entries);
+  options(byId('luRight'), entries);
+  const nb = byId('nextGame');
+  nb.hidden = !next;
+  if (next) { nb.textContent = `Next ▶ ${entryLabel(next, true)}`; nb.title = `Go to the next game: ${entryLabel(next)}`; }
+  renderPastGames();
+}
+byId('luSport').onchange = () => renderLineup();
+byId('lineupAdd').onsubmit = event => {
+  event.preventDefault();
+  const left = byId('luLeft').value, right = byId('luRight').value;
+  if (!left || !right) { toast('Save the teams in Team builder first.', 'error'); return; }
+  if (left === right) { toast('Pick two different teams.', 'error'); return; }
+  const entry = {id: uid(), sport: byId('luSport').value, left, right, title: byId('luTitle').value.trim().slice(0, 80)};
+  gamesDoc.commit(d => { d.lineup.push(entry); }).then(() => { byId('luTitle').value = ''; toast('Game added'); }).catch(fail);
+};
+byId('nextGame').onclick = () => { const next = nextEntry(); if (next) goToGame(next); };
+
+function gameOnBug() {
+  const live = L();
+  const g = live.games[live.sport];
+  const stats = statsDoc.doc;
+  const events = stats?.sport === live.sport ? stats.events : [];
+  const entry = GL().lineup.find(e => e.id === GL().current);
+  return {live, g, stats, events, played: g.score.some(Boolean) || events.length > 0,
+    title: entry?.title || `${live.teams[0].name} vs. ${live.teams[1].name}`};
+}
+
+async function goToGame(entry) {
+  const picks = [entry.left, entry.right].map(libTeam);
+  if (!picks[0] || !picks[1]) { toast('One of those teams is no longer saved. Remove the game and add it again.', 'error'); return; }
+  const now = gameOnBug();
+  const summary = `${now.live.teams[0].short} ${now.g.score[0]}, ${now.live.teams[1].short} ${now.g.score[1]}`;
+  const ok = await confirmBox(`Go to ${entryLabel(entry)}?`,
+    (now.played ? `The game on the scorebug (${summary}) is saved to Past games with its box score. ` : '') +
+    'The scorebug, clocks, fouls, timeouts and stat keeper start fresh with these two teams and their rosters. Graphics on air are cleared.', 'Go to this game');
+  if (!ok) return;
+  try {
+    if (now.played) {
+      await gamesDoc.commit(d => {
+        d.past.unshift({id: uid(), at: Date.now(), sport: now.live.sport, title: now.title, period: now.g.period, score: [...now.g.score],
+          teams: now.live.teams.map(t => ({name: t.name, short: t.short, color: t.color})),
+          stats: now.events.length ? {teams: copy(now.stats.teams), events: copy(now.events)} : null});
+        d.past = d.past.slice(0, 40);
+      });
+    }
+    const sport = entry.sport;
+    const rosters = picks.map(team => copy(rosterFor(libraryDoc.doc, team, sport)?.players || []));
+    await statsDoc.commit(s => {
+      Object.assign(s, {...defaultStats(), sport, autoSend: s.autoSend});
+      rosters.forEach((players, side) => { s.teams[side].players = players; });
+    });
+    const okLive = await change(d => {
+      d.sport = sport;
+      d.games[sport] = freshGame(sport, d.settings);
+      d.banner = null; d.graphic = null; d.full = null;
+      picks.forEach((saved, side) => {
+        const {id, sport: _s, gender, level, ...team} = saved;
+        d.teams[side] = cleanTeam({...d.teams[side], ...team, libId: id});
+      });
+      if (entry.title || d.fans) d.fans = {on: false, title: '', watchUrl: '', ...d.fans, ...(entry.title ? {title: entry.title} : {})};
+    });
+    if (!okLive) return;
+    await gamesDoc.commit(d => { d.current = entry.id; });
+    teamsKey = ''; renderTeamEditors(); renderGamePicker(); renderLibrary();
+    toast(`On the scorebug: ${entryLabel(entry)}. Rosters loaded (${rosters[0].length} and ${rosters[1].length} players).`);
+  } catch (error) { fail(error); }
+}
+
+// ── Past games ──────────────────────────────────────────────────────────────
+let pastOpen = null;
+function renderPastGames() {
+  const past = GL()?.past || [];
+  byId('pastGames').replaceChildren(...(past.length ? past.map(game => {
+    const row = document.createElement('div');
+    row.className = 'listRow';
+    const when = new Date(game.at).toLocaleString([], {weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'});
+    const [a, b] = game.teams;
+    row.innerHTML = `<div style="flex:1;min-width:0"><strong>${esc(a.short)} ${game.score[0]}, ${esc(b.short)} ${game.score[1]}</strong> <span class="muted">· ${esc(game.period)}</span><div class="muted">${esc(game.title)} · ${esc(when)}</div></div>
+      ${game.stats ? '<button type="button" data-act="box">Box score</button><button type="button" data-act="csv">CSV</button>' : '<span class="muted">No stats kept</span>'}<button type="button" class="ghost" data-act="del" title="Delete">✕</button>`;
+    const act = name => row.querySelector(`[data-act=${name}]`);
+    if (game.stats) {
+      act('box').onclick = () => openPast(game);
+      act('csv').onclick = () => pastCsv(game);
+    }
+    act('del').onclick = async () => {
+      if (!await confirmBox('Delete this game?', `${game.title}: its final and box score are removed for good.`, 'Delete')) return;
+      gamesDoc.commit(d => { d.past = d.past.filter(x => x.id !== game.id); }).catch(fail);
+    };
+    return row;
+  }) : [Object.assign(document.createElement('p'), {className: 'muted', textContent: 'Finished games land here, with their box scores, when you go to the next game.'})]));
+}
+const pastTeams = game => ({name: i => game.teams[i].name, short: i => game.teams[i].short, color: i => game.teams[i].color});
+const pastStats = game => ({sport: game.sport, teams: game.stats.teams, events: game.stats.events});
+function openPast(game) {
+  pastOpen = game;
+  setText('pastTitle', `${game.title} · ${game.teams[0].short} ${game.score[0]}, ${game.teams[1].short} ${game.score[1]}`);
+  renderBoxScore(byId('pastBox'), pastStats(game), pastTeams(game), null);
+  byId('pastDialog').showModal();
+}
+function pastCsv(game) {
+  download(`box-score-${game.title.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}-${new Date(game.at).toISOString().slice(0, 10)}.csv`, boxCsv(pastStats(game), pastTeams(game)), 'text/csv');
+}
+byId('pastCsv').onclick = () => { if (pastOpen) pastCsv(pastOpen); };
+
 async function loadProfile(side, saved) {
   const {id, sport, gender, level, ...team} = saved;
   const previous = copy(L().teams[side]);
@@ -1972,6 +2121,7 @@ function render() {
   renderWipeCard();
   renderTransitionStyle();
   renderGamePicker();
+  renderLineup();
   renderGame();
   renderFeed();
   renderFans();
@@ -1999,7 +2149,7 @@ byId('signOut').onclick = signOut;
     byId('fansUrl').value = new URL('/fans/' + fanKey, location.origin).href;
     byId('fansOpen').href = byId('fansUrl').value;
     byId('feedUrl').value = new URL('/api/feed?key=' + feedKey, location.origin).href;
-    await Promise.all([liveDoc.start(), tickerDoc.start(), libraryDoc.start(), statsDoc.start()]);
+    await Promise.all([liveDoc.start(), tickerDoc.start(), libraryDoc.start(), statsDoc.start(), gamesDoc.start()]);
     if (!liveDoc.ready) throw new Error('Could not load the game. Check the database connection and reload.');
     byId('app').hidden = false;
     // Older rosters were matched to teams by name; link them to their team once.
