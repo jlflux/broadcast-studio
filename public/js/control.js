@@ -1560,6 +1560,11 @@ function entryLabel(entry, short = false) {
   const name = t => (short ? t.short || t.name : t.name);
   return teamTag(a) === teamTag(b) ? `${name(a)} vs. ${name(b)}${teamTag(a) ? ' · ' + teamTag(a) : ''}` : `${teamLabel(a)} vs. ${teamLabel(b)}`;
 }
+function previousEntry() {
+  const lineup = GL()?.lineup || [];
+  const at = lineup.findIndex(e => e.id === GL().current);
+  return at > 0 ? lineup[at - 1] : null;
+}
 function nextEntry() {
   const lineup = GL()?.lineup || [];
   const at = lineup.findIndex(e => e.id === GL().current);
@@ -1577,7 +1582,7 @@ function renderLineup() {
     row.innerHTML = `<span class="n">${i + 1}</span>
       <div class="what"><div class="teams">${teams.map((t, side) => `<span class="sw" style="--c:${esc(t?.color || '#666')}"></span><span>${esc(t ? (shared ? t.name : teamLabel(t)) : 'Team not found')}</span>${side ? '' : '<span class="vs">vs.</span>'}`).join('')}${shared && teamTag(teams[0]) ? `<span class="vs">· ${esc(teamTag(teams[0]))}</span>` : ''}</div>
       <small>${esc(entry.title || (entry.sport === 'football' ? 'Football' : 'Basketball'))}</small></div>
-      <div class="btns">${entry.id === current ? '<span class="tag">ON AIR</span>' : `<button type="button" class="${entry === next ? 'primary' : ''}" data-act="go">Go to this game</button>`}
+      <div class="btns">${entry.id === current ? '<span class="tag">ON AIR</span>' : `<button type="button" class="${entry === next ? 'primary' : ''}" data-act="go">${GL().past.some(p => p.lineupId === entry.id) ? 'Go back to this game' : 'Go to this game'}</button>`}
         <button type="button" class="ghost" data-act="up" title="Move up" ${i ? '' : 'disabled'}>↑</button><button type="button" class="ghost" data-act="down" title="Move down" ${i < lineup.length - 1 ? '' : 'disabled'}>↓</button><button type="button" class="ghost" data-act="del" title="Remove">✕</button></div>`;
     const act = name => row.querySelector(`[data-act=${name}]`);
     if (act('go')) act('go').onclick = () => goToGame(entry);
@@ -1593,6 +1598,10 @@ function renderLineup() {
   const entries = teams.length ? teams.map(t => [t.id, teamLabel(t)]) : [['', `No saved ${sport} teams yet`]];
   options(byId('luLeft'), entries);
   options(byId('luRight'), entries);
+  const prev = previousEntry();
+  const pb = byId('prevGame');
+  pb.hidden = !prev;
+  if (prev) pb.title = `Go back to ${entryLabel(prev)}`;
   const nb = byId('nextGame');
   nb.hidden = !next;
   if (next) { nb.textContent = `Next ▶ ${entryLabel(next, true)}`; nb.title = `Go to the next game: ${entryLabel(next)}`; }
@@ -1608,6 +1617,7 @@ byId('lineupAdd').onsubmit = event => {
   gamesDoc.commit(d => { d.lineup.push(entry); }).then(() => { byId('luTitle').value = ''; toast('Game added'); }).catch(fail);
 };
 byId('nextGame').onclick = () => { const next = nextEntry(); if (next) goToGame(next); };
+byId('prevGame').onclick = () => { const prev = previousEntry(); if (prev) goToGame(prev); };
 
 function gameOnBug() {
   const live = L();
@@ -1619,44 +1629,79 @@ function gameOnBug() {
     title: entry?.title || `${live.teams[0].name} vs. ${live.teams[1].name}`};
 }
 
+const scoreLine = (teams, score, period) => `${teams[0].short} ${score[0]}, ${teams[1].short} ${score[1]}${period ? ' · ' + period : ''}`;
+// A paused copy of the game on the scorebug, for Past games (and for coming back to it).
+function snapshot(now) {
+  const t = serverNow();
+  const game = copy(now.g);
+  game.game = {ms: remaining(now.g.game, t), end: 0};
+  game.aux = {ms: remaining(now.g.aux, t), end: 0};
+  return {id: uid(), lineupId: GL().current || '', at: Date.now(), sport: now.live.sport, title: now.title, period: now.g.period, score: [...now.g.score],
+    teams: now.live.teams.map(team => ({name: team.name, short: team.short, color: team.color, ...(team.libId ? {libId: team.libId} : {})})),
+    game, stats: now.events.length ? {teams: copy(now.stats.teams), events: copy(now.events)} : null};
+}
+
+// Go to a lineup game (picking up where it left off if it was already played)
+// or reopen a past game. The game on the scorebug is saved to Past games first.
 async function goToGame(entry) {
-  const picks = [entry.left, entry.right].map(libTeam);
-  if (!picks[0] || !picks[1]) { toast('One of those teams is no longer saved. Remove the game and add it again.', 'error'); return; }
+  const resume = GL().past.find(p => p.lineupId && p.lineupId === entry.id) || null;
+  return switchGame({entry, resume});
+}
+function reopenGame(past) {
+  const entry = past.lineupId ? GL().lineup.find(e => e.id === past.lineupId) || null : null;
+  return switchGame({entry, resume: past});
+}
+async function switchGame({entry, resume}) {
+  const sport = resume?.sport || entry.sport;
+  // Saved teams: the lineup's, else the ones the past game was played with.
+  const picks = [0, 1].map(side => libTeam(entry ? [entry.left, entry.right][side] : resume.teams[side].libId) || null);
+  if (!resume && (!picks[0] || !picks[1])) { toast('One of those teams is no longer saved. Remove the game and add it again.', 'error'); return; }
+  const label = entry ? entryLabel(entry) : resume.title;
   const now = gameOnBug();
-  const summary = `${now.live.teams[0].short} ${now.g.score[0]}, ${now.live.teams[1].short} ${now.g.score[1]}`;
-  const ok = await confirmBox(`Go to ${entryLabel(entry)}?`,
-    (now.played ? `The game on the scorebug (${summary}) is saved to Past games with its box score. ` : '') +
-    'The scorebug, clocks, fouls, timeouts and stat keeper start fresh with these two teams and their rosters. Graphics on air are cleared.', 'Go to this game');
+  const ok = await confirmBox(resume ? `Back to ${label}?` : `Go to ${label}?`,
+    (now.played ? `The game on the scorebug (${scoreLine(now.live.teams, now.g.score)}) is saved to Past games, and you can come back to it. ` : '') +
+    (resume ? `This game picks up where it left off: ${scoreLine(resume.teams, resume.score, resume.period)}, with its clocks, fouls, timeouts and stats.`
+      : 'The scorebug, clocks, fouls, timeouts and stat keeper start fresh with these two teams and their rosters.') + ' Graphics on air are cleared.',
+    resume ? 'Go back to it' : 'Go to this game');
   if (!ok) return;
   try {
-    if (now.played) {
-      await gamesDoc.commit(d => {
-        d.past.unshift({id: uid(), at: Date.now(), sport: now.live.sport, title: now.title, period: now.g.period, score: [...now.g.score],
-          teams: now.live.teams.map(t => ({name: t.name, short: t.short, color: t.color})),
-          stats: now.events.length ? {teams: copy(now.stats.teams), events: copy(now.events)} : null});
-        d.past = d.past.slice(0, 40);
-      });
-    }
-    const sport = entry.sport;
-    const rosters = picks.map(team => copy(rosterFor(libraryDoc.doc, team, sport)?.players || []));
+    const record = now.played ? snapshot(now) : null;
+    await gamesDoc.commit(d => {
+      if (record) d.past = d.past.filter(p => !(record.lineupId && p.lineupId === record.lineupId));
+      if (resume) d.past = d.past.filter(p => p.id !== resume.id);
+      if (record) d.past.unshift(record);
+      d.past = d.past.slice(0, 40);
+    });
+    const rosters = picks.map(team => copy((team && rosterFor(libraryDoc.doc, team, sport)?.players) || []));
     await statsDoc.commit(s => {
       Object.assign(s, {...defaultStats(), sport, autoSend: s.autoSend});
-      rosters.forEach((players, side) => { s.teams[side].players = players; });
+      if (resume?.stats) { s.teams = copy(resume.stats.teams); s.events = copy(resume.stats.events); s.startedAt = Date.now(); }
+      else rosters.forEach((players, side) => { s.teams[side].players = players; });
     });
     const okLive = await change(d => {
       d.sport = sport;
-      d.games[sport] = freshGame(sport, d.settings);
+      const fresh = freshGame(sport, d.settings);
+      d.games[sport] = resume ? {...fresh, ...(resume.game || {}), score: [...resume.score], period: resume.period || fresh.period} : fresh;
       d.banner = null; d.graphic = null; d.full = null;
-      picks.forEach((saved, side) => {
-        const {id, sport: _s, gender, level, ...team} = saved;
-        d.teams[side] = cleanTeam({...d.teams[side], ...team, libId: id});
+      [0, 1].forEach(side => {
+        const saved = picks[side];
+        if (saved) {
+          const {id, sport: _s, gender, level, ...team} = saved;
+          d.teams[side] = cleanTeam({...d.teams[side], ...team, libId: id});
+        } else if (resume) {
+          const {libId, ...team} = resume.teams[side];
+          d.teams[side] = cleanTeam({...d.teams[side], ...team});
+          delete d.teams[side].libId;
+        }
       });
-      if (entry.title || d.fans) d.fans = {on: false, title: '', watchUrl: '', ...d.fans, ...(entry.title ? {title: entry.title} : {})};
+      const title = entry?.title || resume?.title || '';
+      if (title || d.fans) d.fans = {on: false, title: '', watchUrl: '', ...d.fans, ...(title ? {title} : {})};
     });
     if (!okLive) return;
-    await gamesDoc.commit(d => { d.current = entry.id; });
+    await gamesDoc.commit(d => { d.current = entry?.id || ''; });
     teamsKey = ''; renderTeamEditors(); renderGamePicker(); renderLibrary();
-    toast(`On the scorebug: ${entryLabel(entry)}. Rosters loaded (${rosters[0].length} and ${rosters[1].length} players).`);
+    toast(resume ? `Back on the scorebug: ${label}, ${scoreLine(resume.teams, resume.score, resume.period)}.`
+      : `On the scorebug: ${label}. Rosters loaded (${rosters[0].length} and ${rosters[1].length} players).`);
   } catch (error) { fail(error); }
 }
 
@@ -1670,12 +1715,13 @@ function renderPastGames() {
     const when = new Date(game.at).toLocaleString([], {weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'});
     const [a, b] = game.teams;
     row.innerHTML = `<div style="flex:1;min-width:0"><strong>${esc(a.short)} ${game.score[0]}, ${esc(b.short)} ${game.score[1]}</strong> <span class="muted">· ${esc(game.period)}</span><div class="muted">${esc(game.title)} · ${esc(when)}</div></div>
-      ${game.stats ? '<button type="button" data-act="box">Box score</button><button type="button" data-act="csv">CSV</button>' : '<span class="muted">No stats kept</span>'}<button type="button" class="ghost" data-act="del" title="Delete">✕</button>`;
+      <button type="button" data-act="reopen" title="Put this game back on the scorebug and stat keeper">Reopen</button>${game.stats ? '<button type="button" data-act="box">Box score</button><button type="button" data-act="csv">CSV</button>' : '<span class="muted">No stats kept</span>'}<button type="button" class="ghost" data-act="del" title="Delete">✕</button>`;
     const act = name => row.querySelector(`[data-act=${name}]`);
     if (game.stats) {
       act('box').onclick = () => openPast(game);
       act('csv').onclick = () => pastCsv(game);
     }
+    act('reopen').onclick = () => reopenGame(game);
     act('del').onclick = async () => {
       if (!await confirmBox('Delete this game?', `${game.title}: its final and box score are removed for good.`, 'Delete')) return;
       gamesDoc.commit(d => { d.past = d.past.filter(x => x.id !== game.id); }).catch(fail);
