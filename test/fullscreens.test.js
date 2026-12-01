@@ -139,3 +139,24 @@ test('lower-third versions are valid on air; only full or lower', () => {
   assert.ok(validLive({...live, full: {...stamp(keys), mode: 'lower'}}));
   assert.equal(validLive({...live, full: {...stamp(keys), mode: 'sideways'}}), false);
 });
+
+test('up next carries the next game\'s teams and a countdown', async () => {
+  const {upNextFull} = await import('../public/js/fullscreens.js');
+  const {validLive} = await import('../lib/validate.js');
+  const {defaultLive} = await import('../lib/defaults.js');
+  const teams = [{name: 'Homewood', short: 'HW', rank: '', record: '18-3', color: '#c8102e', accent: '#ffffff', logo: ''},
+    {name: 'Mountain Brook', short: 'MB', rank: '', record: '15-6', color: '#0b2d6b', accent: '#f2b705', logo: ''}];
+  const now = new Date(2026, 11, 1, 18, 0).getTime();
+  const full = upNextFull({kicker: '', title: '', subtitle: 'Gym', clock: 'start', startTime: '', clockLabel: ''}, teams, 'basketball', now, {title: 'Boys basketball', startTime: '19:30'});
+  assert.equal(full.kind, 'upnext');
+  assert.equal(full.kicker, 'Coming up next');
+  assert.equal(full.title, 'Boys basketball');
+  assert.equal(full.startAt, new Date(2026, 11, 1, 19, 30).getTime());
+  assert.equal(full.clockLabel, 'Tip-off in');
+  assert.equal(full.teams[1].record, '15-6');
+  const live = defaultLive();
+  live.full = {...full, id: 'x', showAt: now, hideAt: 0, mode: 'lower'};
+  assert.ok(validLive(live));
+  delete live.full.teams;
+  assert.ok(!validLive(live));
+});

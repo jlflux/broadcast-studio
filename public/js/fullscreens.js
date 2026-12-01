@@ -5,7 +5,7 @@
 import {boxScore, compareRows, lineScore} from './stats-engine.js';
 import {CLASSES, gameKicker} from './stat-graphics.js';
 
-export const FULL_KINDS = [['matchup', 'Matchup'], ['lineup', 'Lineup'], ['keys', 'Keys to the game'], ['stats', 'Score & stats'], ['leaders', 'Leaders']];
+export const FULL_KINDS = [['matchup', 'Matchup'], ['lineup', 'Lineup'], ['keys', 'Keys to the game'], ['stats', 'Score & stats'], ['leaders', 'Leaders'], ['upnext', 'Up next']];
 export const LINEUP_MAX = {basketball: 5, football: 12};
 const cut = (text, max) => String(text ?? '').trim().slice(0, max);
 
@@ -16,6 +16,7 @@ export function defaultFullDrafts() {
     keys: {side: -1, kicker: '', title: 'Keys to the Game', subtitle: '', points: ['', '', '', '']},
     stats: {kicker: '', title: 'Team Stats', subtitle: '', showLine: true},
     leaders: {kicker: '', title: 'Game Leaders', subtitle: ''},
+    upnext: {kicker: '', title: '', subtitle: '', game: '', clock: 'start', startTime: '', clockLabel: ''},
   };
 }
 
@@ -42,7 +43,7 @@ export function startAtFor(time, now = Date.now()) {
 // The matchup can carry a clock: a countdown to the start time, or the
 // scorebug's game clock (for a pregame countdown run on the scoreboard).
 // Either one runs live on air; nothing about it is locked at Take.
-export function matchupFull(draft, sport = 'basketball', now = Date.now()) {
+function clockExtra(draft, sport, now) {
   const extra = {};
   if (draft.clock === 'start' || draft.clock === 'game') {
     const startAt = draft.clock === 'start' ? startAtFor(draft.startTime, now) : 0;
@@ -52,7 +53,19 @@ export function matchupFull(draft, sport = 'basketball', now = Date.now()) {
       extra.clockLabel = cut(draft.clockLabel, 30) || CLOCK_LABEL[sport] || 'Starts in';
     }
   }
-  return base('matchup', {...draft, side: -1}, extra);
+  return extra;
+}
+
+export function matchupFull(draft, sport = 'basketball', now = Date.now()) {
+  return base('matchup', {...draft, side: -1}, clockExtra(draft, sport, now));
+}
+
+// Coming up next: the next game's two teams (scorebug-ready team objects),
+// with an optional countdown to its start time.
+export function upNextFull(draft, teams, sport = 'basketball', now = Date.now(), defaults = {}) {
+  const filled = {...draft, kicker: draft.kicker || 'Coming up next', title: draft.title || defaults.title || '',
+    startTime: draft.startTime || defaults.startTime || ''};
+  return base('upnext', {...filled, side: -1}, {...clockExtra(filled, sport, now), teams: teams.map(t => ({...t}))});
 }
 
 export function keysFull(draft) {

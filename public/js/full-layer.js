@@ -456,9 +456,20 @@ function renderLower(root, full, live) {
   root.append(panel);
 }
 
-export const LOWER_KINDS = ['matchup', 'lineup', 'keys', 'stats', 'leaders'];
+export const LOWER_KINDS = ['matchup', 'lineup', 'keys', 'stats', 'leaders', 'upnext'];
+
+// "Coming up next" is a matchup of the next game's teams (carried on the
+// graphic itself), not the teams on the scorebug.
+function asUpNext(full, live) {
+  return [{...full, kind: 'matchup'}, {...live, teams: full.teams}];
+}
 
 export function renderFull(root, full, live) {
+  if (full.kind === 'upnext' && Array.isArray(full.teams) && full.teams.length === 2) {
+    renderFull(root, ...asUpNext(full, live));
+    root.classList.add('upnext');
+    return;
+  }
   root.replaceChildren();
   if (full.mode === 'lower' && LOWER_KINDS.includes(full.kind)) { renderLower(root, full, live); return; }
   root.className = `fs ${full.kind}`;
