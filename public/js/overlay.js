@@ -383,12 +383,163 @@ function graphicContent(graphic, teams) {
   return fragment;
 }
 
+// ── Team-side stat graphic ─────────────────────────────────────────────────
+// A player graphic can come out of that team's side of the scorebug: a name
+// strip slides over the team's half (the score stays visible) and the stat
+// panel rises above it.
+const STAT_WORDS = {PTS: 'Points', FG: 'Field goals', '3PT': '3-pointers', FT: 'Free throws', REB: 'Rebounds', AST: 'Assists', STL: 'Steals',
+  BLK: 'Blocks', TO: 'Turnovers', OFF: 'Offensive', DEF: 'Defensive', YDS: 'Yards', TD: 'Touchdowns', CAR: 'Carries', REC: 'Receptions',
+  INT: 'Interceptions', TKL: 'Tackles', SACK: 'Sacks', PF: 'Fouls'};
+export function statItems(graphic) {
+  const items = [];
+  for (const part of String(graphic.stat || '').split(/\s*[·|]\s*/).filter(Boolean)) {
+    let m = part.match(/^(\d+) of (\d+)\s*(.*)$/);
+    if (m) { items.push({value: `${m[1]}-${m[2]}`, label: m[3] ? m[3][0].toUpperCase() + m[3].slice(1) : ''}); continue; }
+    if (/^\d[\d\-\/.%]*$/.test(part)) { items.push({value: part, label: /\//.test(part) ? 'Comp/Att' : ''}); continue; }
+    m = part.match(/^([\d][\d\-\/.%]*)\s+(.+)$/);
+    if (m) {
+      const words = m[2].split(/\s+/);
+      const label = STAT_WORDS[words[0].toUpperCase()] ? [STAT_WORDS[words[0].toUpperCase()], ...words.slice(1)].join(' ') : m[2];
+      items.push({value: m[1], label: label[0].toUpperCase() + label.slice(1)});
+    } else items.push({value: '', label: part});
+  }
+  for (const row of graphic.rows || []) if (row.label) items.push({value: row.left || '', label: row.label});
+  return items.slice(0, 4);
+}
+
+function teamGfxPlacement(graphic, wanted) {
+  return wanted === 'team' && graphic.type === 'player' && [0, 1].includes(graphic.side) && live.style.layout !== 'corner' &&
+    !byId('bug').hidden && Boolean(teamGfxGeometry(graphic.side));
+}
+
+// Where the team-side pieces go, measured from the bug as it's laid out now.
+function teamGfxGeometry(side) {
+  const wrap = byId('bugWrap');
+  const teamEl = byId('team' + side);
+  const scoreEl = teamEl?.querySelector('[data-f=score]');
+  if (!teamEl || !scoreEl || !teamEl.offsetWidth) return null;
+  // Layout boxes relative to the bug wrapper, ignoring transforms (the stack's
+  // scale, and the bug's own entrance animation if it's still playing).
+  const rect = el => {
+    let left = 0, top = 0, at = el;
+    while (at && at !== wrap) { left += at.offsetLeft; top += at.offsetTop; at = at.offsetParent; }
+    if (at !== wrap) { left -= wrap.offsetLeft; top -= wrap.offsetTop; }
+    return {left, top, right: left + el.offsetWidth, bottom: top + el.offsetHeight};
+  };
+  const t = rect(teamEl), sc = rect(scoreEl), bugBox = rect(byId('bug'));
+  const height = t.bottom - t.top;
+  const photoW = Math.round(height * 0.95);
+  const outer = side ? t.right : t.left;
+  const edge = side ? outer - photoW : outer + photoW;   // photo column's inner edge
+  const inner = side ? sc.right + 6 : sc.left - 6;      // where the score starts
+  const stripW = Math.abs(inner - edge);
+  return {side, t, height, photoW, outer, edge, inner, stripW,
+    // Some layouts draw above the team box: dock to the bug's own edge.
+    dockTop: Math.min(t.top, bugBox.top), dockBottom: Math.max(t.bottom, bugBox.bottom),
+    // No room for a name strip when the score sits near the team's outer edge:
+    // the name goes on the panel and the bug stays as it is.
+    narrow: stripW < 220, top: byId('stack').className.startsWith('top'), wrapW: wrap.offsetWidth};
+}
+
+function layoutTeamGfx(g) {
+  const box = byId('teamGfx');
+  const panel = box.querySelector('.tgPanel'), photo = box.querySelector('.tgPhoto'), strip = box.querySelector('.tgStrip');
+  if (!panel || !photo) return;
+  const px = n => Math.round(n) + 'px';
+  const put = (el, from, to) => { el.style.left = px(Math.min(from, to)); el.style.width = px(Math.abs(to - from)); };
+  put(photo, g.outer, g.edge);
+  if (strip) { put(strip, g.edge, g.inner); Object.assign(strip.style, {top: px(g.t.top), height: px(g.height)}); }
+  const panelW = Math.min(Math.max(g.stripW, 340), 520);
+  put(panel, g.edge, g.side ? g.edge - panelW : g.edge + panelW);
+  const panelH = panel.offsetHeight;
+  // Panel on the team's edge of the bug (above it, or below a bug at the top of
+  // the screen); the photo column runs the panel's height plus the strip's.
+  if (g.top) {
+    panel.style.top = px(g.dockBottom - 1);
+    Object.assign(photo.style, g.narrow ? {top: px(g.dockBottom), height: px(panelH)} : {top: px(g.t.top), height: px(g.dockBottom - g.t.top + panelH)});
+  } else {
+    panel.style.top = px(g.dockTop - panelH + 1);
+    Object.assign(photo.style, {top: px(g.dockTop - panelH), height: px((g.narrow ? g.dockTop : g.t.bottom) - g.dockTop + panelH)});
+  }
+}
+
+function paintTeamGfx(graphic, teams, g) {
+  const box = byId('teamGfx');
+  const side = graphic.side;
+  const team = teams[side];
+  box.className = `side${side}${g.top ? ' top' : ''}${g.narrow ? ' narrow' : ''}`;
+  box.style.setProperty('--team', team.color);
+  box.style.setProperty('--team-dark', shade(team.color, 0.5));
+  box.style.setProperty('--team-ink', readable(team.color));
+  box.style.setProperty('--team-acc', team.accent || '#ffffff');
+
+  const photo = node('tgPhoto');
+  if (validImage(graphic.photo)) {
+    const img = document.createElement('img'); img.alt = ''; img.src = graphic.photo; img.style.objectPosition = photoPosition(graphic.photoPos); photo.append(img);
+  } else if (validImage(team.logo)) {
+    const img = document.createElement('img'); img.alt = ''; img.src = team.logo; img.className = 'logo'; photo.append(img);
+    if (graphic.number) photo.append(node('tgNum small', '#' + graphic.number));
+  } else photo.append(node('tgNum', graphic.number ? '#' + graphic.number : team.short));
+
+  const who = node(g.narrow ? 'tgWho inPanel' : 'tgWho');
+  // First name (and position) small on top, last name big: fits a half-bug.
+  const parts = String(graphic.title || '').trim().split(/\s+/);
+  const last = parts.length > 1 ? parts.slice(1).join(' ') : parts[0] || '';
+  const meta = [parts.length > 1 ? parts[0] : '', graphic.kicker].filter(Boolean).join(' · ');
+  if (meta) who.append(node('tgMeta', meta));
+  const name = node('tgName', last);
+  name.dataset.fit = '';
+  who.append(name);
+
+  const items = statItems(graphic);
+  const panel = node('tgPanel');
+  if (items.some(i => i.value)) {
+    for (const item of items) {
+      const row = node(item.value ? 'tgRow' : 'tgRow note');
+      if (item.value) row.append(node('tgVal', item.value));
+      row.append(node('tgLabel', item.label));
+      panel.append(row);
+    }
+  } else panel.append(node('tgText', graphic.stat || graphic.subtitle || ''));
+  if (g.narrow) {
+    panel.append(who);
+    box.replaceChildren(panel, photo);
+  } else {
+    const strip = node('tgStrip');
+    strip.append(who);
+    box.replaceChildren(panel, photo, strip);
+  }
+  box.hidden = false;
+  layoutTeamGfx(g);
+  fitText(g.narrow ? panel : box.querySelector('.tgStrip'));
+  layoutTeamGfx(g);
+}
+
 let graphicKey = '';
 function paintGraphic() {
   const {teams, style} = live;
   const graphic = previewMode ? previewGraphic : live.graphic;
-  let placement = style.graphicPlacement;
-  if (placement === 'auto') placement = style.layout !== 'corner' && style.position.endsWith('center') ? 'stack' : 'lower-left';
+  const wanted = graphic?.place || style.graphicPlacement;
+  const teamSide = graphic && teamGfxPlacement(graphic, wanted);
+  let placement = teamSide ? 'team' : wanted === 'bug' ? 'stack' : wanted === 'lower' ? (/^lower-/.test(style.graphicPlacement) ? style.graphicPlacement : 'lower-left') : wanted;
+  if (placement === 'auto' || placement === 'team') placement = teamSide ? 'team' : style.layout !== 'corner' && style.position.endsWith('center') ? 'stack' : 'lower-left';
+  if (placement === 'team') {
+    for (const id of ['stackGraphic', 'lowerGraphic']) { byId(id).hidden = true; byId(id).dataset.key = ''; }
+    const show = layers.has('graphic') && (!graphic.until || now() < graphic.until) && (previewMode || (!covered() && !lowerUp()));
+    const box = byId('teamGfx');
+    if (!show) { box.hidden = true; box.dataset.key = ''; graphicKey = ''; return; }
+    const g = teamGfxGeometry(graphic.side);
+    const keyNow = JSON.stringify([graphic, style.layout, g.top, g.narrow, teams.map(t => [t.name, t.short, t.color, t.logo.length])]);
+    // Same graphic: just follow the bug (a score going to three digits, a name refit).
+    if (box.dataset.key === keyNow) { layoutTeamGfx(g); return; }
+    box.dataset.key = keyNow;
+    graphicKey = keyNow;
+    box.hidden = true; void box.offsetWidth;
+    paintTeamGfx(graphic, teams, g);
+    return;
+  }
+  byId('teamGfx').hidden = true;
+  byId('teamGfx').dataset.key = '';
   const target = placement === 'stack' ? byId('stackGraphic') : byId('lowerGraphic');
   const other = placement === 'stack' ? byId('lowerGraphic') : byId('stackGraphic');
   other.hidden = true;

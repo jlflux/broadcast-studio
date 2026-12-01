@@ -869,7 +869,7 @@ const sgName = pick => {
 
 function sgSendPreview() {
   const item = sgFind(sgPick);
-  byId('sgPreview').contentWindow?.postMessage({studioPreview: item?.graphic || null}, location.origin);
+  byId('sgPreview').contentWindow?.postMessage({studioPreview: item?.graphic ? withPlace(item.graphic) : null}, location.origin);
   const picked = byId('sgPicked');
   if (item) {
     const who = sgName(sgPick);
@@ -941,6 +941,20 @@ function renderStatGraphics(force = false) {
   sgSendPreview();
 }
 
+// Where stat graphics show: out of the team's side of the scorebug, above the
+// bug, or as a lower third. Team graphics (both teams) can't come from one side.
+let sgPlace = ['team', 'bug', 'lower'].includes(local.get('sgPlace', 'team')) ? local.get('sgPlace', 'team') : 'team';
+const withPlace = graphic => ({...graphic, place: sgPlace === 'team' && !(graphic.type === 'player' && graphic.side >= 0) ? 'bug' : sgPlace});
+function renderSgPlace() { $$('#sgPlace [data-place]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.place === sgPlace))); }
+byId('sgPlace').onclick = event => {
+  const place = event.target.closest('[data-place]')?.dataset.place;
+  if (!place) return;
+  sgPlace = place;
+  local.set('sgPlace', place);
+  renderSgPlace();
+  renderStatGraphics(true);
+};
+renderSgPlace();
 async function sgTake(pick) {
   await statsDoc.poll(); // newest numbers before locking them in
   let item = sgFind(pick);
@@ -956,7 +970,7 @@ async function sgTake(pick) {
   const seconds = Number(byId('sgSeconds').value) || 0;
   local.set('sgSeconds', seconds);
   const who = sgName(pick);
-  change(d => { d.graphic = {...item.graphic, id: uid(), until: seconds > 0 ? serverNow() + seconds * 1000 : 0}; },
+  change(d => { d.graphic = {...withPlace(item.graphic), id: uid(), until: seconds > 0 ? serverNow() + seconds * 1000 : 0}; },
     `${who ? who + ' · ' : ''}${item.label} is live`);
 }
 
