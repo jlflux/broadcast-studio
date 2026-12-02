@@ -284,3 +284,7 @@ a.button:hover{background:var(--button-hi);text-decoration:none}
 #prevGame{color:var(--sub)}
 dialog.wide{width:min(1100px,calc(100% - 24px));max-height:calc(100vh - 40px)}
 .pastBox{margin-top:12px}
+
+/* OBS mode (running inside OBS, no server): hide what needs the cloud. */
+.obsMode .cloudOnly{display:none!important}
+body:not(.obsMode) .obsOnly{display:none!important}

@@ -28,9 +28,10 @@
         <a href="/spotting" target="_blank" rel="noopener" title="Printable spotting boards for the announcers, built from your saved rosters">Spotting boards ↗</a>
         <a href="/scoresheet" target="_blank" rel="noopener" title="Basketball scoresheet for the broadcast table: season stats, fouls, points and running score, filled from the stat keeper">Scoresheet ↗</a>
         <button id="copyOverlayTop" type="button">Copy OBS URL</button>
+        <button id="backupOpen" type="button" title="Save everything (teams, rosters, photos, games) to a file, or bring it into another copy">Backup &amp; restore</button>
       </div>
     </details>
-    <button id="signOut" type="button" class="ghost">Sign out</button>
+    <button id="signOut" type="button" class="ghost cloudOnly">Sign out</button>
   </div>
 </header>
 <div id="startupError" class="login card" hidden></div>
@@ -54,7 +55,7 @@
     <button data-group="live" aria-current="page">Live</button><button data-group="stats">Stats</button><button data-group="graphics">Graphics</button><button data-group="setup">Setup</button>
   </nav>
   <nav class="tabs subtabs" id="subtabs" aria-label="Pages" hidden>
-    <button data-tab="stats" data-in="stats">Box score &amp; plays</button><button data-tab="statgfx" data-in="stats">Stat graphics</button><button data-tab="graphics" data-in="graphics">Lower thirds</button><button data-tab="full" data-in="graphics">Full-screens</button><button data-tab="ticker" data-in="graphics">Ticker</button><button data-tab="teams" data-in="setup">Teams</button><button data-tab="builder" data-in="setup">Team builder</button><button data-tab="style" data-in="setup">Style</button><button data-tab="scoreboard" data-in="setup">Scoreboard data</button><button data-tab="fans" data-in="setup">Fan page</button>
+    <button data-tab="stats" data-in="stats">Box score &amp; plays</button><button data-tab="statgfx" data-in="stats">Stat graphics</button><button data-tab="graphics" data-in="graphics">Lower thirds</button><button data-tab="full" data-in="graphics">Full-screens</button><button data-tab="ticker" data-in="graphics">Ticker</button><button data-tab="teams" data-in="setup">Teams</button><button data-tab="builder" data-in="setup">Team builder</button><button data-tab="style" data-in="setup">Style</button><button data-tab="scoreboard" data-in="setup">Scoreboard data</button><button data-tab="fans" data-in="setup" class="cloudOnly">Fan page</button>
   </nav>
   <div class="workspace">
     <div class="editor">
@@ -422,6 +423,7 @@
         <section class="card">
           <header><h2>OBS sources</h2></header>
           <p class="hint">Add a Browser Source at 1920 × 1080 and leave "Shutdown source when not visible" unchecked. Use the full overlay, or split layers into separate sources to control them in OBS.</p>
+          <p class="hint obsOnly"><b>OBS mode:</b> these links carry your OBS WebSocket address and password, and the graphics get everything from this dock through OBS. Keep this dock open (it can be small) while you're live. Bring teams over with Tools → Backup &amp; restore.</p>
           <div id="obsLinks" class="list"></div>
         </section>
       </section>
@@ -492,11 +494,19 @@
           <header><h2>Scoreboard camera (ScoreSight)</h2><span class="onair" id="feedState">NO DATA YET</span></header>
           <p class="hint">ScoreSight reads the scoreboard from a camera and sends the numbers here. No extra software and no serial cable, and it works with any scoreboard.</p>
           <div class="grid3" style="align-items:end">
-            <label style="grid-column:span 2">Feed URL for ScoreSight<div class="inline" style="margin-top:4px"><input id="feedUrl" readonly><button type="button" id="feedCopy">Copy</button></div></label>
+            <label style="grid-column:span 2" class="cloudOnly">Feed URL for ScoreSight<div class="inline" style="margin-top:4px"><input id="feedUrl" readonly><button type="button" id="feedCopy">Copy</button></div></label>
+            <label style="grid-column:span 2" class="obsOnly">ScoreSight's OBS text sources start with<input id="ssPrefix" maxlength="20" placeholder="SS "></label>
             <label>Home team is on the<select id="feedHome"><option value="1">Right side of the bug</option><option value="0">Left side of the bug</option></select></label>
           </div>
           <div class="row" style="margin-top:10px"><label class="check"><input type="checkbox" id="feedEnabled"> Send ScoreSight readings to the scorebug</label><span class="muted" id="feedSeen"></span></div>
-          <details style="margin-top:10px"><summary class="muted" style="cursor:pointer">Set up ScoreSight</summary>
+          <details style="margin-top:10px" class="obsOnly"><summary class="muted" style="cursor:pointer">Set up ScoreSight (in OBS)</summary>
+            <ol class="muted" style="margin:8px 0 0;padding-left:20px;line-height:1.6">
+              <li>In ScoreSight, name your boxes the usual way: <b>Home Score</b>, <b>Away Score</b>, <b>Time</b>, <b>Period</b>, <b>Shot Clock</b>, <b>Home Fouls</b>, <b>Away Fouls</b>, <b>Home Timeouts</b>, <b>Away Timeouts</b>.</li>
+              <li>Have ScoreSight write its boxes into OBS text sources whose names start with the prefix above (like <b>SS Home Score</b>, <b>SS Time</b>). Keep those sources out of your scenes; they're just for reading.</li>
+              <li>Watch the table below fill in, then check <b>Send ScoreSight readings to the scorebug</b>. Any field can still be changed by hand.</li>
+            </ol>
+          </details>
+          <details style="margin-top:10px" class="cloudOnly"><summary class="muted" style="cursor:pointer">Set up ScoreSight</summary>
             <ol class="muted" style="margin:8px 0 0;padding-left:20px;line-height:1.6">
               <li>In ScoreSight, name your boxes the usual way: <b>Home Score</b>, <b>Away Score</b>, <b>Time</b>, <b>Period</b>, <b>Shot Clock</b>, <b>Home Fouls</b>, <b>Away Fouls</b>, <b>Home Timeouts</b>, <b>Away Timeouts</b>. For football you can add <b>Down</b>, <b>To Go</b>, <b>Ball On</b>, and <b>Home Possession</b> / <b>Away Possession</b>.</li>
               <li>Open the <b>API</b> tab and check <b>Send out API requests to external services</b>.</li>
@@ -506,6 +516,18 @@
             </ol>
           </details>
           <div class="scroll" style="margin-top:10px"><table id="feedValues"><thead><tr><th>ScoreSight box</th><th>Reading</th><th>Goes to</th></tr></thead><tbody></tbody></table></div>
+        </section>
+        <section class="card" id="textOutCard">
+          <header><h2>OBS text sources (Canva scoreboard)</h2><span class="onair" id="textOutState">OFF</span></header>
+          <p class="hint">Keeps plain OBS text sources filled in from the scorebug, so a scoreboard built from an image and text sources (like one made in Canva) works alongside the graphics, or as a backup. Needs the OBS connection (Style → OBS connection).</p>
+          <div class="row"><label class="check"><input type="checkbox" id="textOutOn"> Fill my text sources</label>
+            <label>Left team on the scorebug is<select id="textOutLeft"><option value="home">Home</option><option value="away">Away</option></select></label>
+            <label>Timeout mark<input id="textOutMark" maxlength="2" style="width:60px"></label>
+            <button type="button" id="textOutCheck">Check sources</button><span class="muted" id="textOutResult"></span></div>
+          <details style="margin-top:10px"><summary class="muted" style="cursor:pointer">Source names</summary>
+            <p class="hint">Type each OBS text source's exact name (capitals count). Leave one blank to skip it.</p>
+            <div class="grid3" id="textOutNames"></div>
+          </details>
         </section>
         <section class="card">
           <header><h2>Scoreboard controller (serial)</h2><span class="onair" id="serialState">NOT CONNECTED</span></header>
@@ -548,6 +570,16 @@
     <div class="stack"><label>Up/down<select id="bPhotoY"></select></label><label>Left/right<select id="bPhotoX"></select></label>
       <p class="hint" style="margin:0">This is how the photo shows on graphics. If it gets cut off, pick which part to keep.</p></div></div>
   <div class="row"><label class="ghost" style="cursor:pointer">Replace photo<input type="file" accept="image/*" hidden id="bPhotoReplace"></label><button type="button" class="ghost" id="bPhotoRemove">Remove photo</button><button value="ok" class="primary">Done</button></div>
+</form></dialog>
+<dialog id="backupDialog"><form method="dialog">
+  <h2>Backup &amp; restore</h2>
+  <p class="hint">A backup holds your saved teams, rosters, player photos, tonight's games, past games and the scorebug's look. Use it to move everything into the OBS version (or back), or to keep a copy.</p>
+  <div class="row"><button type="button" id="backupSave" class="primary">Save backup file</button><button type="button" id="backupCopy">Copy backup</button><span class="muted" id="backupInfo"></span></div>
+  <h3 style="margin-top:14px">Restore</h3>
+  <p class="hint">Pick a backup file, or paste a copied backup below. It replaces what's here.</p>
+  <div class="row"><input type="file" id="backupFile" accept=".json,application/json"></div>
+  <textarea id="backupText" rows="4" placeholder="…or paste a backup here" style="width:100%;margin-top:8px"></textarea>
+  <div class="row" style="justify-content:flex-end"><button type="button" id="backupRestore">Restore</button><button value="close">Close</button></div>
 </form></dialog>
 <dialog id="pastDialog" class="wide"><form method="dialog"><div class="between"><h2 id="pastTitle"></h2><div class="row" style="margin:0"><button type="button" id="pastCsv">CSV</button><button value="close">Close</button></div></div><div id="pastBox" class="pastBox"></div></form></dialog>
 <dialog id="confirmDialog"><form method="dialog"><h2 id="confirmTitle"></h2><p class="muted" id="confirmText"></p><div class="row"><button value="cancel">Cancel</button><button value="ok" class="danger" id="confirmOk">OK</button></div></form></dialog>

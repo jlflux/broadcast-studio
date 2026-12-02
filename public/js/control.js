@@ -1,5 +1,5 @@
 import {$, $$, byId, clamp, clockText, copy, Doc, esc, getSession, hexColor, onConnection, overlayUrl, parseClock, readImage,
-  PHOTO_X, PHOTO_Y, photoPosition, readable, remaining, running, serverNow, setText, shade, signOut, toast, uid, validImage, download} from './common.js';
+  PHOTO_X, PHOTO_Y, photoPosition, readable, remaining, running, serverNow, setText, shade, signOut, toast, uid, validImage, download, getDoc, LOCAL} from './common.js';
 import {freshGame} from './defaults.js';
 import {LEAGUES} from './ticker-layer.js';
 import {boxScore, compareRows, score as statsScore, statLine} from './stats-engine.js';
@@ -9,16 +9,19 @@ import {createStatEntry} from './stat-entry.js';
 import {boxCsv, renderBoxScore, renderPlays} from './box-view.js';
 import {defaultStats} from './defaults.js';
 import {ENCODINGS, FIELDS, SerialReader, decodeRaw, interpret, parseHex} from './serial.js';
-import {roleOf} from './feed.js';
+import {applyFeed, roleOf} from './feed.js';
+import {TEXT_FIELDS, createScoreSightIn, createTextOut, defaultTextSettings} from './obs-text.js';
 import {coverAt, fullUp, newTransition} from './transitions.js';
 import {LOWER_KINDS} from './full-layer.js';
 import {linkRosters, playsSport, rosterFor, savedTeamFor, sortTeams, teamLabel, teamTag} from './teams.js';
 import {CLOCK_LABEL, FULL_KINDS, LINEUP_MAX, autoKicker, defaultFullDrafts, keysFull, leadersFull, lineupFull, matchupFull, statsFull, upNextFull} from './fullscreens.js';
-import {ObsLink} from './obs.js';
+import {GENERAL_EVENTS, INPUT_EVENTS, ObsLink} from './obs.js';
+import {createSender} from './obs-bridge.js';
+import {exportAll, importAll} from './local-store.js';
 
 // ── Documents ───────────────────────────────────────────────────────────────
-const liveDoc = new Doc('live', {onChange: () => render(), interval: 800});
-const tickerDoc = new Doc('ticker', {onChange: () => renderTicker(), interval: 5000});
+const liveDoc = new Doc('live', {onChange: () => { render(); publishObs(); }, interval: 800});
+const tickerDoc = new Doc('ticker', {onChange: () => { renderTicker(); publishObs(); }, interval: LOCAL ? 1000 : 5000});
 const libraryDoc = new Doc('library', {onChange: () => renderLibrary(), interval: 6000});
 const gamesDoc = new Doc('games', {onChange: () => { renderLineup(); renderFullTab(); }, interval: 3000});
 const statsDoc = new Doc('stats', {onChange: () => { renderStatsLinks(); renderStatGraphics(); renderFullTab(); renderGame(); renderBoxTab(); if (liveDoc.ready) renderTeamEditors(); }, interval: 1500});
@@ -680,8 +683,7 @@ async function photoData(ref) {
   if (validImage(ref)) return ref;
   if (!/^photo:/.test(ref)) return '';
   try {
-    const response = await fetch('/api/doc?key=' + encodeURIComponent(ref), {cache: 'no-store'});
-    return response.ok ? (await response.json()).doc.data : '';
+    return (await getDoc(ref))?.data || '';
   } catch { return ''; }
 }
 
@@ -1248,9 +1250,145 @@ byId('fsTake').onclick = fsTake;
 byId('fsClear').onclick = fsClear;
 byId('monitorClearFull').onclick = fsClear;
 
+// ── Backup & restore ────────────────────────────────────────────────────────
+// One JSON file with every document. From the online version it also pulls
+// in player photos and turns image links back into the images themselves, so
+// the OBS version (which has no server) gets everything.
+async function inlineImages(value, cache = new Map()) {
+  if (Array.isArray(value)) return Promise.all(value.map(item => inlineImages(item, cache)));
+  if (value && typeof value === 'object') {
+    const entries = await Promise.all(Object.entries(value).map(async ([k, v]) => [k, await inlineImages(v, cache)]));
+    return Object.fromEntries(entries);
+  }
+  if (typeof value === 'string' && /^\/api\/img\/[A-Za-z0-9_-]+$/.test(value)) {
+    if (!cache.has(value)) {
+      cache.set(value, fetch(value).then(r => (r.ok ? r.blob() : null)).then(blob => blob && new Promise(resolve => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => resolve('');
+        reader.readAsDataURL(blob);
+      })).catch(() => ''));
+    }
+    return (await cache.get(value)) || '';
+  }
+  return value;
+}
+async function makeBackup() {
+  if (LOCAL) return exportAll();
+  const docs = {live: liveDoc.doc, ticker: tickerDoc.doc, library: libraryDoc.doc, stats: statsDoc.doc, games: gamesDoc.doc};
+  const refs = new Set(JSON.stringify(docs).match(/photo:[a-z0-9-]{6,40}/g) || []);
+  for (const ref of refs) {
+    const doc = await getDoc(ref).catch(() => null);
+    if (doc) docs[ref] = doc;
+  }
+  return {app: 'broadcast-studio', version: 1, exportedAt: new Date().toISOString(), docs: await inlineImages(docs)};
+}
+let backupText = '';
+async function readyBackup() {
+  setText('backupInfo', 'Gathering…');
+  const backup = await makeBackup();
+  backupText = JSON.stringify(backup);
+  setText('backupInfo', `${Object.keys(backup.docs).length} items · ${(backupText.length / 1e6).toFixed(1)} MB`);
+  return backupText;
+}
+byId('backupOpen').onclick = () => { setText('backupInfo', ''); byId('backupText').value = ''; byId('backupDialog').showModal(); };
+byId('backupSave').onclick = async () => {
+  try { download(`broadcast-studio-backup-${new Date().toISOString().slice(0, 10)}.json`, await readyBackup(), 'application/json'); }
+  catch (error) { fail(error); }
+};
+byId('backupCopy').onclick = async () => {
+  try { await navigator.clipboard.writeText(await readyBackup()); toast('Backup copied. Paste it into Restore on the other copy.'); }
+  catch (error) { fail(new Error('Could not copy. Use Save backup file instead.')); }
+};
+byId('backupRestore').onclick = async () => {
+  try {
+    const file = byId('backupFile').files[0];
+    const text = file ? await file.text() : byId('backupText').value.trim();
+    if (!text) { toast('Pick a backup file or paste one first.', 'error'); return; }
+    const backup = JSON.parse(text);
+    if (!await confirmBox('Restore this backup?', 'Saved teams, rosters, photos, games and the scorebug here are replaced with the backup.', 'Restore')) return;
+    if (LOCAL) {
+      const count = await importAll(backup, {replace: true});
+      toast(`Restored ${count} items. Reloading…`);
+    } else {
+      const order = ['library', 'games', 'stats', 'ticker', 'live'];
+      for (const [key, doc] of Object.entries(backup.docs)) {
+        if (!key.startsWith('photo:')) continue;
+        // Photos are write-once: save under the same key if it isn't here yet.
+        if (await getDoc(key).catch(() => null)) continue;
+        const target = new Doc(key, {onChange() {}});
+        target.packet = {session: liveDoc.packet.session, revision: 0, doc: {}};
+        await target.commit(d => { Object.assign(d, doc); });
+      }
+      for (const key of order) {
+        const doc = backup.docs[key];
+        const target = {library: libraryDoc, games: gamesDoc, stats: statsDoc, ticker: tickerDoc, live: liveDoc}[key];
+        if (doc && target) await target.commit(d => { Object.keys(d).forEach(k => delete d[k]); Object.assign(d, doc); });
+      }
+      toast('Restored. Reloading…');
+    }
+    setTimeout(() => location.reload(), 900);
+  } catch (error) { fail(error instanceof SyntaxError ? new Error("That isn't a Broadcast Studio backup.") : error); }
+};
+
 // ── Transitions & OBS ───────────────────────────────────────────────────────
 let wipeSide = local.get('wipeSide', -1);
-const obs = new ObsLink(() => renderObs());
+// In OBS mode the dock also sends the scorebug to the graphics through OBS.
+const obs = new ObsLink(() => {
+  renderObs();
+  if (obs.state === 'on') { obsSender?.reset(); publishObs(); textOut.reset(); textOut.update(liveDoc.doc, serverNow()); scoreSightIn?.prime().catch(() => {}); }
+}, LOCAL ? {events: (1 << 2) | GENERAL_EVENTS | INPUT_EVENTS, onEvent: (type, data) => { obsSender?.hear(type, data); scoreSightIn?.hear(type, data); }} : {});
+
+// OBS text sources: fill them from the scorebug (Canva scoreboard), and in
+// OBS mode read ScoreSight's text sources into the scoreboard feed.
+let textSettings = (() => {
+  const saved = local.get('textOut', {});
+  const base = defaultTextSettings();
+  return {...base, ...saved, names: {...base.names, ...(saved.names || {})}};
+})();
+const textOut = createTextOut(obs, () => textSettings);
+setInterval(() => { if (liveDoc.ready) textOut.update(liveDoc.doc, serverNow()); }, 250);
+function saveTextSettings() { local.set('textOut', textSettings); textOut.reset(); renderTextOut(); }
+function renderTextOut() {
+  byId('textOutOn').checked = textSettings.enabled;
+  byId('textOutLeft').value = textSettings.leftIs;
+  if (document.activeElement !== byId('textOutMark')) byId('textOutMark').value = textSettings.timeoutMark;
+  setText('textOutState', textSettings.enabled ? (obs.state === 'on' ? 'FILLING' : 'WAITING FOR OBS') : 'OFF');
+  byId('textOutState').classList.toggle('live', textSettings.enabled && obs.state === 'on');
+  const box = byId('textOutNames');
+  if (!box.childElementCount) {
+    box.replaceChildren(...TEXT_FIELDS.map(([id, label]) => {
+      const field = document.createElement('label');
+      field.textContent = label;
+      const input = document.createElement('input');
+      input.dataset.field = id;
+      input.maxLength = 60;
+      input.oninput = () => { textSettings.names[id] = input.value; local.set('textOut', textSettings); textOut.reset(); };
+      field.append(input);
+      return field;
+    }));
+  }
+  $$('#textOutNames input').forEach(input => { if (document.activeElement !== input) input.value = textSettings.names[input.dataset.field] || ''; });
+}
+byId('textOutOn').onchange = event => { textSettings.enabled = event.target.checked; saveTextSettings(); };
+byId('textOutLeft').onchange = event => { textSettings.leftIs = event.target.value; saveTextSettings(); };
+byId('textOutMark').oninput = event => { textSettings.timeoutMark = event.target.value || '●'; local.set('textOut', textSettings); textOut.reset(); };
+byId('textOutCheck').onclick = async () => {
+  try {
+    const {missing, found} = await textOut.check();
+    setText('textOutResult', missing.length ? `${found} found · not in OBS: ${missing.join(', ')}` : `All ${found} sources found`);
+  } catch (error) { fail(new Error('Connect OBS first (Style → OBS connection).')); }
+};
+renderTextOut();
+
+let ssPrefix = local.get('ssPrefix', 'SS ');
+byId('ssPrefix').value = ssPrefix;
+byId('ssPrefix').oninput = event => { ssPrefix = event.target.value; local.set('ssPrefix', ssPrefix); };
+var scoreSightIn = LOCAL ? createScoreSightIn(obs, () => ({enabled: true, prefix: ssPrefix}),
+  values => change(d => applyFeed(d, values, serverNow()) || false).catch(() => {})) : null;
+var obsSender = LOCAL ? createSender(obs, () => (liveDoc.ready && tickerDoc.ready
+  ? {live: liveDoc.doc, ticker: tickerDoc.doc, revision: `${liveDoc.packet.revision}.${tickerDoc.packet.revision}`} : null)) : null;
+function publishObs() { obsSender?.publish(); }
 async function fireWipe(scene) {
   let t = null;
   const ok = await change(d => { t = newTransition(d.style, serverNow(), wipeSide, uid()); d.transition = t; });
@@ -1276,6 +1414,7 @@ byId('wTest').onclick = () => fireWipe();
 
 function renderObs() {
   const on = obs.state === 'on';
+  if (byId('textOutState')) renderTextOut();
   const label = {on: 'CONNECTED', connecting: 'CONNECTING', error: 'NOT CONNECTED', off: 'NOT CONNECTED'}[obs.state];
   setText('obsState', label + (on && obs.current ? ` · ${obs.current}` : ''));
   byId('obsState').classList.toggle('live', on);
@@ -1303,12 +1442,13 @@ function renderObs() {
 }
 byId('obsUrl').value = local.get('obsUrl', 'ws://127.0.0.1:4455');
 byId('obsPassword').value = local.get('obsPassword', '');
-byId('obsAuto').checked = local.get('obsAuto', false);
+byId('obsAuto').checked = local.get('obsAuto', LOCAL);
 byId('obsAuto').onchange = event => local.set('obsAuto', event.target.checked);
 async function connectObs(quiet = false) {
   const url = byId('obsUrl').value.trim() || 'ws://127.0.0.1:4455';
   local.set('obsUrl', url);
   local.set('obsPassword', byId('obsPassword').value);
+  renderObsLinks();
   try {
     await obs.connect(url, byId('obsPassword').value);
     if (!quiet) toast(`OBS connected · ${obs.scenes.length} scenes`);
@@ -1908,6 +2048,25 @@ byId('fansWatch').onchange = event => {
 byId('fansCopy').onclick = () => copyText(byId('fansUrl').value, 'Fan page link');
 
 function renderObsLinks() {
+  if (LOCAL) {
+    const target = {url: byId('obsUrl').value.trim() || 'ws://127.0.0.1:4455', password: byId('obsPassword').value};
+    const localLinks = [
+      ['Full overlay', 'Scorebug, banner, graphics, ticker, full-screens and wipes', overlayUrl('', '', target)],
+      ['Scorebug + banner', 'Just the bug', overlayUrl('', 'bug,banner', target)],
+      ['Graphics only', 'Lower thirds', overlayUrl('', 'graphic', target)],
+      ['Ticker only', 'Score ticker', overlayUrl('', 'ticker', target)],
+      ['Full-screens + wipes', 'Put it at the top of every scene (Add Existing), above the other overlay sources', overlayUrl('', 'full,wipe', target)],
+      ['Control panel dock', 'OBS → Docks → Custom Browser Docks', new URL('/control?mode=obs', location.origin).href],
+    ];
+    byId('obsLinks').replaceChildren(...localLinks.map(([name, hint, url]) => {
+      const row = document.createElement('div');
+      row.className = 'listRow';
+      row.innerHTML = `<div style="min-width:160px"><strong>${esc(name)}</strong><div class="muted">${esc(hint)}</div></div><code>${esc(url.replace(/pw=[^&]*/, 'pw=…'))}</code><button type="button">Copy</button>`;
+      $('button', row).onclick = () => copyText(url, name);
+      return row;
+    }));
+    return;
+  }
   const links = [
     ['Full overlay', 'Scorebug, banner, graphics, ticker, full-screens and wipes', overlayUrl(overlayKey)],
     ['Scorebug + banner', 'Just the bug', overlayUrl(overlayKey, 'bug,banner')],
@@ -2232,6 +2391,7 @@ byId('signOut').onclick = signOut;
     overlayKey = session.overlayKey;
     feedKey = session.feedKey;
     fanKey = session.fanKey || '';
+    if (LOCAL) document.body.classList.add('obsMode');
     byId('fansUrl').value = new URL('/fans/' + fanKey, location.origin).href;
     byId('fansOpen').href = byId('fansUrl').value;
     byId('feedUrl').value = new URL('/api/feed?key=' + feedKey, location.origin).href;
@@ -2244,6 +2404,7 @@ byId('signOut').onclick = signOut;
     setTab(local.get('tab', 'live'));
     const url = overlayUrl(overlayKey);
     byId('preview').src = url;
+    const obsTarget = () => ({url: byId('obsUrl').value.trim() || 'ws://127.0.0.1:4455', password: byId('obsPassword').value});
     const previewUrl = new URL(overlayUrl(overlayKey, 'bug,graphic'));
     previewUrl.searchParams.set('preview', '1');
     byId('sgPreview').src = previewUrl.href;
@@ -2251,7 +2412,7 @@ byId('signOut').onclick = signOut;
     fullPreviewUrl.searchParams.set('preview', '1');
     byId('fsPreview').src = fullPreviewUrl.href;
     byId('openOverlay').href = url;
-    byId('copyOverlayTop').onclick = () => copyText(url, 'OBS overlay URL');
+    byId('copyOverlayTop').onclick = () => copyText(LOCAL ? overlayUrl('', '', obsTarget()) : url, 'OBS overlay URL');
     renderObsLinks();
     render();
     renderTicker(true);
