@@ -5,12 +5,19 @@
 // separate OBS sources.
 import {byId, clamp, clockText, esc, markActive, mix, photoPosition, pollLoop, readable, remaining, running, setTeamColors, setText, shade, validImage} from './common.js';
 import {createTicker} from './ticker-layer.js';
+import {LOCAL, defaultDoc, localGet, onLocalChange} from './local-store.js';
+import {connectReceiver} from './obs-bridge.js';
 import {LOWER_KINDS, fitText, renderFull, renderWipe, updateFullClock} from './full-layer.js';
 import {coverAt, fullUp, wipeMs, wipeOver} from './transitions.js';
 
 const params = new URLSearchParams(location.search);
 const layers = new Set((params.get('layers') || 'bug,banner,graphic,ticker,full,wipe').split(',').map(s => s.trim()));
-const key = new URLSearchParams(location.hash.slice(1)).get('key');
+const hashParams = new URLSearchParams(location.hash.slice(1));
+const key = hashParams.get('key');
+// OBS mode: an OBS browser source gets the scorebug from the control panel
+// dock over OBS's WebSocket (#obs=ws://…&pw=…); the dock's own preview monitors
+// read this browser's storage directly.
+const obsTarget = hashParams.get('obs');
 const canvas = byId('canvas');
 // Preview mode (used inside the control panel): shows a graphic the control
 // panel sends with postMessage instead of the one on air.
@@ -675,9 +682,26 @@ if (previewMode) {
   });
 }
 
-if (!key) byId('keyMissing').hidden = false;
-else {
-  pollLoop(poll, 800);
+function receive(nextLive, nextTicker) {
+  offset = 0; // same computer as the control panel
+  live = nextLive;
+  tickerDoc = nextTicker;
+  markActive();
+  paint();
+}
+async function readLocal() {
+  const [l, t] = await Promise.all([localGet('live'), localGet('ticker')]);
+  receive(l?.doc ?? defaultDoc('live'), t?.doc ?? defaultDoc('ticker'));
+}
+
+if (obsTarget) {
+  connectReceiver(obsTarget, hashParams.get('pw') || '', receive);
+} else if (LOCAL && !key) {
+  readLocal();
+  onLocalChange(({key: changed}) => { if (changed === 'live' || changed === 'ticker') readLocal(); });
+} else if (!key) byId('keyMissing').hidden = false;
+else pollLoop(poll, 800);
+if (obsTarget || LOCAL || key) {
   setInterval(tick, 90);
   setInterval(() => { if (live) { paintBanner(); paintGraphic(); } }, 500);
 }

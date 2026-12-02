@@ -93,6 +93,24 @@ Use the production URL in OBS. If Vercel Deployment Protection is on for product
 
 The overlay key gives read-only access to what's on air. It changes if you change the password.
 
+## Run it inside OBS (OBS mode, no database)
+
+Everything runs inside OBS on your laptop: the control panel is an OBS dock, the graphics are a browser source, and your teams, rosters, photos and games are saved on the laptop. Nothing goes through Neon or the Vercel API, so there's no quota to run out mid-game. The fan page needs the online version, so it's off here.
+
+1. **Turn on OBS's WebSocket:** Tools → WebSocket Server Settings → Enable WebSocket server. Note the password.
+2. **Add the dock:** View → Docks → Custom Browser Docks. Name it *Broadcast Studio*, URL `https://<your-site>/control?mode=obs`. Drag it next to Program.
+3. **Connect OBS in the dock:** Setup → Style → OBS connection: `ws://127.0.0.1:4455` and the password, check *Connect automatically*, Connect.
+4. **Add the graphics:** Setup → Style → OBS sources lists the browser source URLs for OBS mode (they carry the WebSocket address). Add one as a Browser Source at 1920 × 1080, like before.
+5. **Bring your data over:** in the online version, Tools → Backup & restore → Save backup file. In the dock, Tools → Backup & restore → pick the file → Restore. (Or start fresh with the Team builder.)
+
+How it talks: the dock saves to its own browser storage and sends the scorebug and ticker to the graphics as OBS WebSocket custom events (images go once each). The dock's preview monitors read the same storage directly.
+
+**Canva scoreboard as a backup.** Setup → Scoreboard data → OBS text sources keeps plain text sources (HomeTeam, AwayTeam, HomeScore, AwayScore, Clock, Quarter, ShotClock, HomeFouls, AwayFouls, HomeBonus, AwayBonus, HomeTimeouts, AwayTimeouts, Possession, DownDistance, HomeRecord, AwayRecord) filled in from the scorebug. Rename any of them to match your sources and use **Check sources**. This works from the online version too, whenever the control panel is connected to OBS.
+
+**ScoreSight in OBS mode.** Have ScoreSight write its boxes into OBS text sources that start with a prefix (default `SS `, like *SS Home Score*, *SS Time*). The dock reads them and they show up in Setup → Scoreboard data like the online feed does; check *Send ScoreSight readings to the scorebug* to let them drive it. Any field can still be changed by hand.
+
+The pages load from your site, so OBS needs internet when it opens the dock. Once loaded, a dropped connection doesn't matter: everything after that happens on the laptop.
+
 ## Run it on one laptop (no internet)
 
 ```bash

@@ -3,7 +3,7 @@
 // number, or offense / defense); basketball fits both teams on one page.
 // Details added here (pronunciation, height/weight, notes, coach) save to the
 // saved roster, so they're there the next time these teams play.
-import {$$, byId, Doc, esc, getSession, onConnection, photoPosition, readable, setText, shade, toast, validImage} from './common.js';
+import {$$, byId, Doc, esc, getDoc, getSession, onConnection, photoPosition, readable, setText, shade, toast, validImage} from './common.js';
 import {CLASSES} from './stat-graphics.js';
 import {PAPER, byNumber, footballGroups, gridShape, splitName} from './spotting-layout.js';
 import {playsSport, rosterFor, savedTeamFor, teamLabel} from './teams.js';
@@ -51,8 +51,8 @@ function photo(ref) {
   if (validImage(ref)) return ref;
   if (photos.has(ref)) return photos.get(ref);
   photos.set(ref, '');
-  fetch('/api/doc?key=' + encodeURIComponent(ref), {cache: 'no-store'}).then(r => (r.ok ? r.json() : null)).then(packet => {
-    if (packet?.doc?.data) { photos.set(ref, packet.doc.data); renderSheets(); }
+  getDoc(ref).then(doc => {
+    if (doc?.data) { photos.set(ref, doc.data); renderSheets(); }
   }).catch(() => {});
   return '';
 }

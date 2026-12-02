@@ -6,6 +6,8 @@
 // In OBS: Tools → WebSocket Server Settings → Enable WebSocket server.
 
 const SCENE_EVENTS = 1 << 2; // EventSubscription.Scenes
+export const GENERAL_EVENTS = 1 << 0; // EventSubscription.General (custom events)
+export const INPUT_EVENTS = 1 << 3; // EventSubscription.Inputs (text source changes)
 
 export async function obsAuth(password, salt, challenge) {
   const hash = async text => {
@@ -18,8 +20,13 @@ export async function obsAuth(password, salt, challenge) {
 }
 
 export class ObsLink {
-  constructor(onChange = () => {}) {
+  // events: obs-websocket EventSubscription bits. onEvent(type, data) hears
+  // every event (custom events from the studio bridge, input changes).
+  constructor(onChange = () => {}, {events = SCENE_EVENTS, onEvent = null, scenes = true} = {}) {
     this.onChange = onChange;
+    this.events = events;
+    this.onEvent = onEvent;
+    this.wantScenes = scenes;
     this.socket = null;
     this.state = 'off';        // off | connecting | on | error
     this.error = '';
@@ -49,7 +56,7 @@ export class ObsLink {
         try { message = JSON.parse(event.data); } catch { return; }
         const {op, d} = message;
         if (op === 0) { // Hello
-          const identify = {rpcVersion: 1, eventSubscriptions: SCENE_EVENTS};
+          const identify = {rpcVersion: 1, eventSubscriptions: this.events};
           if (d.authentication) {
             if (!password) { socket.close(4009); return; }
             identify.authentication = await obsAuth(password, d.authentication.salt, d.authentication.challenge);
@@ -59,7 +66,7 @@ export class ObsLink {
           identified = true;
           clearTimeout(timer);
           this.setState('on');
-          try { await this.refresh(); } catch {}
+          if (this.wantScenes) { try { await this.refresh(); } catch {} }
           resolve(this);
         } else if (op === 7) { // RequestResponse
           const waiting = this.pending.get(d.requestId);
@@ -68,6 +75,7 @@ export class ObsLink {
           if (d.requestStatus?.result) waiting.resolve(d.responseData || {});
           else waiting.reject(new Error(d.requestStatus?.comment || 'OBS refused that.'));
         } else if (op === 5) { // Event
+          try { this.onEvent?.(d.eventType, d.eventData || {}); } catch (error) { console.error(error); }
           if (d.eventType === 'CurrentProgramSceneChanged') { this.current = d.eventData.sceneName; this.onChange(this); }
           if (d.eventType === 'SceneListChanged' || d.eventType === 'SceneNameChanged' || d.eventType === 'SceneCreated' || d.eventType === 'SceneRemoved') {
             this.refresh().catch(() => {});

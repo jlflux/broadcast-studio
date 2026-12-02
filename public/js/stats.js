@@ -1,4 +1,4 @@
-import {$, $$, byId, clockText, copy, Doc, download, esc, getSession, onConnection, PHOTO_X, PHOTO_Y, photoPosition, readImage, remaining, serverNow, setText, toast, uid, validImage} from './common.js';
+import {$, $$, byId, clockText, copy, Doc, download, esc, getDoc, getSession, onConnection, PHOTO_X, PHOTO_Y, photoPosition, readImage, remaining, serverNow, setText, toast, uid, validImage} from './common.js';
 import {boxScore, compareRows, describe, lineScore, parseRoster, points, score, statLine, teamFouls} from './stats-engine.js';
 import {defaultStats} from './defaults.js';
 import {pdfText} from './roster-import.js';
@@ -91,8 +91,8 @@ async function photo(ref) {
   if (photos.has(ref)) return photos.get(ref);
   photos.set(ref, '');
   try {
-    const response = await fetch('/api/doc?key=' + encodeURIComponent(ref));
-    if (response.ok) photos.set(ref, (await response.json()).doc.data);
+    const doc = await getDoc(ref);
+    if (doc?.data) photos.set(ref, doc.data);
   } catch {}
   return photos.get(ref);
 }

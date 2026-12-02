@@ -1,4 +1,6 @@
 import './compat.js';
+import {LOCAL, defaultDoc, localGet, localPut, onLocalChange} from './local-store.js';
+export {LOCAL};
 // Shared browser helpers: DOM shortcuts, clocks, colors, images, and Doc — a
 // synced JSON document that polls the API and commits changes with
 // optimistic concurrency (retrying on conflict against the newest copy).
@@ -195,6 +197,24 @@ export class Doc {
     if (this.busy) return;
     this.busy = true;
     const start = Date.now();
+    if (LOCAL) {
+      // OBS mode: this computer's own storage; change notices wake us.
+      try {
+        if (!this.unlisten) this.unlisten = onLocalChange(({key}) => { if (key === this.key && !this.busy) this.poll(); });
+        const entry = await localGet(this.key);
+        if (!entry && this.key.startsWith('photo:')) return;
+        const revision = entry?.revision ?? 0;
+        if (force || !this.packet || this.packet.revision !== revision) {
+          this.accept({session: 'local', revision, now: Date.now(), doc: entry?.doc ?? defaultDoc(this.key)}, start);
+        }
+        reportConnection(true);
+      } catch {
+        reportConnection(false);
+      } finally {
+        this.busy = false;
+      }
+      return;
+    }
     try {
       const headers = !force && this.packet ? {'X-Doc-Version': `${this.packet.session}/${this.packet.revision}`} : {};
       const response = await fetch('/api/doc?key=' + encodeURIComponent(this.key), {headers, cache: 'no-store', signal: AbortSignal.timeout(5000)});
@@ -230,6 +250,13 @@ export class Doc {
           const draft = copy(this.packet.doc);
           if (change(draft) === false) return false;
           const start = Date.now();
+          if (LOCAL) {
+            const revision = await localPut(this.key, this.packet.revision, draft);
+            if (revision) { this.accept({session: 'local', revision, now: Date.now(), doc: draft}, start); return true; }
+            const entry = await localGet(this.key);
+            this.accept({session: 'local', revision: entry?.revision ?? 0, now: Date.now(), doc: entry?.doc ?? defaultDoc(this.key)}, start);
+            continue;
+          }
           const response = await fetch('/api/doc', {
             method: 'POST', headers: {'Content-Type': 'application/json'},
             body: JSON.stringify({key: this.key, session: this.packet.session, revision: this.packet.revision, doc: draft}),
@@ -256,12 +283,21 @@ export class Doc {
   }
 }
 
+// One document, read once (player photos). Resolves the doc or null.
+export async function getDoc(key) {
+  if (LOCAL) return (await localGet(key))?.doc ?? null;
+  const response = await fetch('/api/doc?key=' + encodeURIComponent(key), {cache: 'no-store'});
+  return response.ok ? (await response.json()).doc : null;
+}
+
 export function toLogin() {
+  if (LOCAL) return;
   const path = location.pathname;
   location.replace(path.startsWith('/stats') ? '/login?next=stats' : path.startsWith('/gamecast') ? '/login?next=gamecast' : path.startsWith('/spotting') ? '/login?next=spotting' : path.startsWith('/scoresheet') ? '/login?next=scoresheet' : '/login');
 }
 
 export async function getSession() {
+  if (LOCAL) return {local: true, overlayKey: '', feedKey: '', fanKey: ''};
   const response = await fetch('/api/session', {cache: 'no-store'});
   if (response.status === 401) { toLogin(); return null; }
   if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error || 'The studio is unavailable.');
@@ -273,10 +309,15 @@ export async function signOut() {
   location.replace('/login');
 }
 
-export function overlayUrl(key, layers) {
+// The graphics page. In OBS mode there's no key: an OBS browser source is told
+// where OBS's WebSocket is (obs = {url, password}); without it (the control
+// panel's own preview monitors) it reads this browser's storage.
+export function overlayUrl(key, layers, obs = null) {
   const url = new URL('/overlay', location.origin);
+  if (LOCAL) url.searchParams.set('mode', 'obs');
   if (layers) url.searchParams.set('layers', layers);
-  url.hash = 'key=' + key;
+  if (!LOCAL) url.hash = 'key=' + key;
+  else if (obs) url.hash = new URLSearchParams({obs: obs.url, ...(obs.password ? {pw: obs.password} : {})}).toString();
   return url.href;
 }
 
