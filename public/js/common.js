@@ -78,7 +78,7 @@ export function setTeamColors(element, team) {
 }
 
 export function validImage(value) {
-  return typeof value === 'string' && (/^https:\/\/[^\s"'<>]+$/.test(value) ||
+  return typeof value === 'string' && (/^https:\/\/[^\s"'<>]+$/.test(value) || /^\/api\/img\/[A-Za-z0-9_-]{20,64}$/.test(value) ||
     /^data:image\/(png|jpeg|webp|gif|svg\+xml);base64,[A-Za-z0-9+/=]+$/.test(value));
 }
 
@@ -141,6 +141,37 @@ function reportConnection(online) {
   listeners.forEach(listener => listener(online));
 }
 
+// ── Polling pace ────────────────────────────────────────────────────────────
+// Every open page polls the database. While a game is on, that's every second
+// or so. A background tab slows to every 15 s, and after 45 minutes with no
+// changes and nobody touching the page, everything drops to every 5 minutes so
+// the database can go to sleep (an open OBS overlay or a forgotten tab would
+// otherwise keep it awake around the clock). Any change or touch wakes it.
+const IDLE_AFTER = 45 * 60_000;
+let lastActivity = Date.now();
+const waiters = new Set();
+export function markActive() {
+  const wasIdle = Date.now() - lastActivity > IDLE_AFTER;
+  lastActivity = Date.now();
+  if (wasIdle) for (const wake of waiters) wake();
+}
+export function pace(base) {
+  if (Date.now() - lastActivity > IDLE_AFTER) return 5 * 60_000;
+  if (typeof document !== 'undefined' && document.hidden) return Math.max(base, 15_000);
+  return base;
+}
+// Run `step` now and again after pace(base), restarting at once on wake-up.
+export function pollLoop(step, base) {
+  let timer = 0;
+  const run = async () => { clearTimeout(timer); try { await step(); } finally { timer = setTimeout(run, pace(base)); } };
+  waiters.add(run);
+  return run();
+}
+if (typeof document !== 'undefined') {
+  for (const type of ['pointerdown', 'keydown']) addEventListener(type, markActive, {capture: true, passive: true});
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { markActive(); for (const wake of waiters) wake(); } });
+}
+
 export class Doc {
   constructor(key, {onChange = () => {}, interval = 1000, onUnauthorized = toLogin} = {}) {
     this.key = key;
@@ -157,11 +188,7 @@ export class Doc {
   get ready() { return Boolean(this.packet); }
 
   start() {
-    const loop = async () => {
-      await this.poll();
-      this.timer = setTimeout(loop, this.interval);
-    };
-    return this.poll(true).then(() => { this.timer = setTimeout(loop, this.interval); });
+    return this.poll(true).then(() => { setTimeout(() => pollLoop(() => this.poll(), this.interval), pace(this.interval)); });
   }
 
   async poll(force = false) {
@@ -188,7 +215,7 @@ export class Doc {
     learnOffset(packet.now, start);
     const changed = !this.packet || this.packet.revision !== packet.revision || this.packet.session !== packet.session;
     this.packet = packet;
-    if (changed) this.onChange(packet.doc);
+    if (changed) { markActive(); this.onChange(packet.doc); }
   }
 
   // change(draft) mutates a copy of the newest doc; return false to cancel.

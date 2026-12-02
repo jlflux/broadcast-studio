@@ -60,8 +60,10 @@ test('fan page: on sends only the public game, logos by URL', async () => {
   assert.equal(packet.title, 'Homewood vs. Mountain Brook');
   const text = JSON.stringify(packet);
   for (const hidden of ['Private banner', 'overlayKey', 'feedKey', 'style', 'settings', 'data:image']) assert.ok(!text.includes(hidden), hidden);
-  assert.match(packet.teams[0].logo, /^\/api\/fans\?k=.+&img=team0&v=/);
-  const logo = await api('fans').fetch(new Request(origin + packet.teams[0].logo));
+  // Logos are saved out of the doc and linked by hash.
+  assert.match(packet.teams[0].logo, /^\/api\/img\/[A-Za-z0-9_-]{20,64}$/);
+  const logo = await api('img').fetch(new Request(origin + packet.teams[0].logo));
+  assert.match(logo.headers.get('Cache-Control'), /immutable/);
   assert.equal(logo.status, 200);
   assert.equal(logo.headers.get('Content-Type'), 'image/png');
   assert.equal((await fans(api, `k=${session.fanKey}&img=team9`)).status, 404);

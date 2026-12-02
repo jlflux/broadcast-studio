@@ -4,6 +4,10 @@
   "outputDirectory": "public",
   "rewrites": [
     {
+      "source": "/api/img/:h",
+      "destination": "/api/img?h=:h"
+    },
+    {
       "source": "/",
       "destination": "/control.html"
     },

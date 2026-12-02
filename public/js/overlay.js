@@ -3,7 +3,7 @@
 // URL: /overlay?layers=bug,banner,graphic,ticker,full,wipe#key=<overlay key>
 // Leave out `layers` to show everything; list some to split them into
 // separate OBS sources.
-import {byId, clamp, clockText, mix, photoPosition, readable, remaining, running, setTeamColors, setText, shade, validImage, esc} from './common.js';
+import {byId, clamp, clockText, esc, markActive, mix, photoPosition, pollLoop, readable, remaining, running, setTeamColors, setText, shade, validImage} from './common.js';
 import {createTicker} from './ticker-layer.js';
 import {LOWER_KINDS, fitText, renderFull, renderWipe, updateFullClock} from './full-layer.js';
 import {coverAt, fullUp, wipeMs, wipeOver} from './transitions.js';
@@ -46,6 +46,7 @@ async function poll() {
     const packet = await response.json();
     offset = packet.now - (start + Date.now()) / 2;
     version = `${packet.session}/${packet.revision}`;
+    markActive();
     live = packet.live;
     tickerDoc = packet.ticker;
     paint();
@@ -676,8 +677,7 @@ if (previewMode) {
 
 if (!key) byId('keyMissing').hidden = false;
 else {
-  poll();
-  setInterval(poll, 800);
+  pollLoop(poll, 800);
   setInterval(tick, 90);
   setInterval(() => { if (live) { paintBanner(); paintGraphic(); } }, 500);
 }

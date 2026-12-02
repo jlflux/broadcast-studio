@@ -64,6 +64,17 @@ It runs on Vercel with a Neon Postgres database (the same setup as the Homewood 
 - **Teams → Load today's teams from the scorebug** brings in names, colors, logos and the saved football rosters. **Send score, possession and down & distance to the scorebug** is off by default; leave it off if ScoreSight, the serial import or the stat keeper sets the score.
 - In OBS, add **Style → OBS sources → Gamecast field** as a Browser Source below the scorebug source.
 
+
+## Database usage
+
+Every open page (control panel, stat keeper, OBS overlay, previews, fan page) polls the database. To stay well inside Neon's free allowances:
+
+- **Images aren't stored inside the polled documents.** Logos, the brand logo and player photos are saved once each (keyed by a hash of the image) and linked as `/api/img/<hash>`, which browsers and the CDN cache for a year. Documents saved with inline images are slimmed the first time they're read. The scorebug document that changes all game long stays a few KB.
+- **Unchanged polls only check revision numbers**, and the fan page is answered by the CDN.
+- **Idle pages slow down.** A background tab polls every 15 seconds. After 45 minutes with no changes and nobody touching a page, everything (including an OBS overlay left open) checks every 5 minutes so the database can scale to zero; any change, click or key wakes it.
+
+If the free plan's monthly allowance is ever used up, Neon suspends the database until the next billing period; upgrading to the pay-as-you-go plan lifts that immediately.
+
 ## Launch on Vercel
 
 1. Create a GitHub repo from this folder and import it into Vercel (root directory, **Other** framework preset).
