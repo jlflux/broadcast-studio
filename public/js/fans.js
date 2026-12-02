@@ -1,7 +1,7 @@
 // Public fan page: /fans/<key>. Polls the fan packet (score, clock, teams and
 // the stat keeper's plays) and draws it for a phone. Nothing here can change
 // the game; the key only opens this read-only view.
-import {clockText, esc, readable, remaining, running, shade} from './common.js';
+import {clockText, esc, markActive, pollLoop, readable, remaining, running, shade} from './common.js';
 import {boxScore, compareRows, describe, lineScore, points} from './stats-engine.js';
 import {tables} from './box-view.js';
 
@@ -22,7 +22,7 @@ const PLAYS_SHOWN = 40;
 
 const now = () => Date.now() + offset;
 const isFinal = () => /final/i.test(packet?.game?.period || '');
-const image = value => typeof value === 'string' && (/^https:\/\//.test(value) || value.startsWith('/api/fans?'));
+const image = value => typeof value === 'string' && (/^https:\/\//.test(value) || value.startsWith('/api/fans?') || value.startsWith('/api/img/'));
 
 function showMessage(text) {
   byId('message').textContent = text;
@@ -36,6 +36,7 @@ async function poll() {
     if (response.status === 404) { showMessage("This fan page link isn't right. Ask for the link again."); byId('game').hidden = true; return; }
     if (!response.ok) throw new Error(String(response.status));
     const next = await response.json();
+    if (JSON.stringify({...next, now: 0}) !== JSON.stringify({...packet, now: 0})) markActive();
     // A cached packet is a moment old; Age says how old. Only correct the
     // phone's clock if it is clearly wrong.
     const age = Number(response.headers.get('Age')) || 0;
@@ -51,11 +52,6 @@ async function poll() {
   }
 }
 
-function schedule() {
-  const wait = document.hidden ? 15000 : 3000;
-  setTimeout(async () => { await poll(); schedule(); }, wait);
-}
-document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
 
 function render() {
   const p = packet;
@@ -271,4 +267,4 @@ setInterval(() => {
   byId('updated').textContent = failures > 2 ? 'Reconnecting…' : age > 20 ? `Updated ${age}s ago` : 'Updates live';
 }, 200);
 
-poll().then(schedule);
+pollLoop(poll, 3000);

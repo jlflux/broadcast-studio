@@ -189,7 +189,7 @@ export function createTicker(root, labelEl, stage) {
   function teamHtml(t, g) {
     const decided = g.final && g.teams.some(x => x.winner);
     const cls = decided ? (t.winner ? 'winner' : 'loser') : '';
-    const logo = cfg.showLogos && t.logo && /^(https:|data:image\/)/.test(t.logo) ? `<img class="tk-logo" src="${esc(t.logo)}" alt="" onerror="this.remove()">` : '';
+    const logo = cfg.showLogos && t.logo && /^(https:|data:image\/|\/api\/img\/)/.test(t.logo) ? `<img class="tk-logo" src="${esc(t.logo)}" alt="" onerror="this.remove()">` : '';
     const rank = cfg.showRankings && t.rank ? `<span class="tk-rank">${esc(t.rank)}</span>` : '';
     const rec = cfg.showRecords && t.record ? `<span class="tk-record">${esc(t.record)}</span>` : '';
     return `<div class="tk-team ${cls}" style="--team:${esc(t.color || 'transparent')}"><span class="tk-stripe"></span>${logo}
