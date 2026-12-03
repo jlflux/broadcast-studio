@@ -207,8 +207,10 @@ export class Doc {
         if (force || !this.packet || this.packet.revision !== revision) {
           this.accept({session: 'local', revision, now: Date.now(), doc: entry?.doc ?? defaultDoc(this.key)}, start);
         }
+        this.error = '';
         reportConnection(true);
-      } catch {
+      } catch (error) {
+        this.error = error?.message || String(error);
         reportConnection(false);
       } finally {
         this.busy = false;
@@ -222,8 +224,10 @@ export class Doc {
       if (!response.ok) throw new Error('Disconnected');
       if (response.status !== 204) this.accept(await response.json(), start);
       this.failures = 0;
+      this.error = '';
       reportConnection(true);
-    } catch {
+    } catch (error) {
+      this.error = error?.message || String(error);
       this.failures += 1;
       if (this.failures > 1) reportConnection(false);
     } finally {
@@ -242,8 +246,15 @@ export class Doc {
   // Resolves true when saved.
   commit(change) {
     return this.work = this.work.then(async () => {
-      if (!this.packet) throw new Error('Still connecting. Try again in a moment.');
       while (this.busy) await new Promise(resolve => setTimeout(resolve, 25));
+      // Not loaded yet (or the first load failed): try once more right now.
+      if (!this.packet) await this.poll(true);
+      while (this.busy) await new Promise(resolve => setTimeout(resolve, 25));
+      if (!this.packet) {
+        throw new Error(LOCAL
+          ? `This computer's storage didn't open for "${this.key}"${this.error ? ` (${this.error})` : ''}. Reload the page.`
+          : `Can't reach the database for "${this.key}"${this.error ? ` (${this.error})` : ''}. If the database is down, use OBS mode (add ?mode=obs to the control page address).`);
+      }
       this.busy = true;
       try {
         for (let attempt = 0; attempt < 4; attempt += 1) {
