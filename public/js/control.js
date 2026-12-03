@@ -2338,6 +2338,225 @@ byId('feedEnabled').onchange = event => change(d => {
 byId('feedHome').onchange = event => change(d => { d.feed = {...feedDefaults(), ...(d.feed || {}), homeSide: Number(event.target.value), last: {}}; });
 byId('feedCopy').onclick = () => copyText(byId('feedUrl').value, 'Feed URL');
 
+// ── Simple view ─────────────────────────────────────────────────────────────
+// A narrow live panel for an OBS dock: clocks, period, score, timeouts, fouls,
+// possession, status and banners. Everything else lives in the full panel
+// (Setup), one click away. Saved per computer; on by default in OBS mode.
+const SIMPLE_POINTS = {basketball: [1, 2, 3, -1], football: [6, 3, 2, 1, -1]};
+const SIMPLE_PERIOD_LABEL = {HALF: 'Half', FINAL: 'Final'};
+let simpleBuilt = '';
+let simpleBannerSide = local.get('simpleBannerSide', 0);
+
+function setSimple(on) {
+  document.body.classList.toggle('simpleView', on);
+  local.set('view', on ? 'simple' : 'full');
+  if (on && liveDoc.ready) renderSimple();
+}
+
+function buildSimple(d) {
+  const sport = d.sport;
+  const hoops = sport === 'basketball';
+  const s = d.settings[sport];
+  const range = n => Array.from({length: n + 1}, (_, k) => k);
+  const pick = (key, i, n) => `<div class="segmented sPick" data-pick="${key}" data-team="${i}" role="group">${range(n).map(k => `<button type="button" data-value="${k}">${k}</button>`).join('')}</div>`;
+  const team = i => `
+    <div class="sTeam" id="sTeam${i}">
+      <div class="sName"><b id="sName${i}"></b>${hoops ? `<span class="bonusTag" id="sBonus${i}" hidden>BONUS</span>` : ''}</div>
+      <output class="readout sScore sEdit" id="sScore${i}" data-edit="score" data-team="${i}" title="Tap to type the score"></output>
+      <div class="sPts">${SIMPLE_POINTS[sport].map(p => `<button type="button" data-s="points" data-team="${i}" data-by="${p}"${p < 0 ? ' class="minus"' : ''}>${p > 0 ? '+' + p : '−' + -p}</button>`).join('')}</div>
+      <div class="sLine"><span>Timeouts</span>${pick('timeouts', i, s.timeouts)}</div>
+      ${hoops ? `<div class="sLine"><span>Fouls</span>${pick('fouls', i, Math.max(s.bonusAt, 5))}</div>` : `<button type="button" class="sBall" data-s="ball" data-team="${i}" id="sBall${i}" title="This team has the ball">🏈 Ball</button>`}
+    </div>`;
+  const nudge = key => `<div class="nudge"><button type="button" data-s="nudge" data-key="${key}" data-by="1000" aria-label="Up one second">▲</button><button type="button" data-s="nudge" data-key="${key}" data-by="-1000" aria-label="Down one second">▼</button></div>`;
+  const auxButtons = hoops
+    ? `<button type="button" data-s="auxReset" data-kind="reset">${s.shotClock}</button><button type="button" data-s="auxGo" id="sAuxGo">Start</button>`
+    : `<button type="button" data-s="auxReset" data-kind="40">${s.playClock}</button><button type="button" data-s="auxReset" data-kind="25">25</button><button type="button" data-s="auxGo" id="sAuxGo">Start</button>`;
+  const football = hoops ? '' : `
+    <div class="sDown"><div class="segmented" id="sDowns" role="group">${[1, 2, 3, 4].map(n => `<button type="button" data-s="down" data-down="${n}">${['1st', '2nd', '3rd', '4th'][n - 1]}</button>`).join('')}</div>
+      <span class="muted">&amp;</span><output class="sDist sEdit" id="sDist" data-edit="distance" title="Tap to type yards to go"></output>
+      <button type="button" data-s="dist" data-to="10">10</button><button type="button" data-s="dist" data-to="Goal">Goal</button></div>`;
+  byId('simple').innerHTML = `
+    <div class="sHead">
+      <button type="button" class="big" id="sBug" data-s="bug"></button>
+      <div class="sPeriodRow"><div class="segmented" id="sPeriod" role="group" aria-label="Period"></div><button type="button" data-s="nextPeriod" title="Next period: resets the game clock${hoops ? ', shot clock and team fouls' : ''}"><span class="nx">Next </span>→</button></div>
+      <span class="onair" id="sObs" title="The overlay in OBS gets updates through this connection">OBS</span>
+      <button type="button" class="ghost" data-s="full" id="sSetup" title="Teams, rosters, graphics, style and everything else">Setup ⚙</button>
+    </div>
+    <div class="sBody ${sport}">
+      ${team(0)}
+      <div class="sMid">
+        <div class="sClock sGameClock"><span class="label">Game</span><div class="readWrap"><output class="readout sEdit" id="sGame" data-edit="game" title="Tap to type the time"></output>${nudge('game')}</div><button type="button" class="big primary" data-s="gameGo" id="sGameGo">Start</button></div>
+        <div class="sClock sAuxClock"><span class="label">${hoops ? 'Shot' : 'Play'}</span><div class="readWrap"><output class="readout sEdit" id="sAux" data-edit="aux" title="Tap to type seconds"></output>${nudge('aux')}</div><div class="sAuxBtns">${auxButtons}</div></div>
+        ${hoops ? '<div class="sPossRow"><span class="label">Poss.</span><div class="segmented" id="sPoss" role="group" aria-label="Possession"></div></div>' : ''}
+        ${football}
+        <div class="sStatus"><span class="label">Status</span><div class="row" id="sStatus"></div></div>
+      </div>
+      ${team(1)}
+    </div>
+    <div class="sBanners">
+      <span class="label">Banner</span><div class="segmented sSide" id="sBannerSide" role="group" aria-label="Banner color"></div>
+      <div class="sBannerBtns" id="sBannerBtns"></div>
+      <button type="button" class="ghost" data-s="bannerClear" id="sBannerClear">Clear</button>
+    </div>
+    <form class="sEditor" id="sEditor" hidden><input id="sEditInput" autocomplete="off"><button class="primary">Set</button></form>`;
+  simpleBuilt = sport + JSON.stringify([s.timeouts, s.bonusAt, s.shotClock, s.playClock]);
+}
+
+function renderSimple() {
+  if (!document.body.classList.contains('simpleView')) return;
+  const d = L();
+  const g = G();
+  const s = d.settings[d.sport];
+  if (simpleBuilt !== d.sport + JSON.stringify([s.timeouts, s.bonusAt, s.shotClock, s.playClock])) buildSimple(d);
+  const hoops = d.sport === 'basketball';
+  const bug = byId('sBug');
+  bug.setAttribute('aria-pressed', d.bugVisible);
+  bug.textContent = d.bugVisible ? '● Scorebug' : 'Scorebug off';
+  d.teams.forEach((team, i) => {
+    byId('sTeam' + i).style.setProperty('--team-color', team.color);
+    setText('sName' + i, team.short || team.name);
+    byId('sName' + i).title = team.name;
+    setText('sScore' + i, g.score[i]);
+    $$(`[data-pick][data-team="${i}"]`).forEach(group => {
+      const value = g[group.dataset.pick][i];
+      const top = group.lastElementChild;
+      top.textContent = value > Number(top.dataset.value) ? value : top.dataset.value;
+      $$('button', group).forEach(b => b.setAttribute('aria-pressed', String(Number(b.dataset.value) === value || (b === top && value > Number(b.dataset.value)))));
+    });
+    if (hoops) byId('sBonus' + i).hidden = g.fouls[1 - i] < s.bonusAt;
+  });
+  buttons(byId('sPeriod'), PERIODS[d.sport].filter(p => !/^[34]OT$/.test(p) || p === g.period).map(p => [p, SIMPLE_PERIOD_LABEL[p] || p]), g.period, v => changeGame(game => { game.period = v; }));
+  const short = i => d.teams[i].short || d.teams[i].name;
+  if (hoops) buttons(byId('sPoss'), [[0, '◀ ' + short(0)], [-1, 'Off'], [1, short(1) + ' ▶']], g.arrow, v => changeGame(game => { game.arrow = Number(v); }));
+  else [0, 1].forEach(i => byId('sBall' + i).setAttribute('aria-pressed', String(g.possession === i)));
+  if (!hoops) {
+    $$('#sDowns [data-down]').forEach(b => b.setAttribute('aria-pressed', String(Number(b.dataset.down) === g.down)));
+    setText('sDist', g.distance);
+  }
+  buttons(byId('sStatus'), [...STATUSES[d.sport].map(x => [x, x]), ['CLEAR', 'Clear']], g.status, v => changeGame(game => { game.status = v !== 'CLEAR' && game.status !== v ? v : ''; }));
+  if (simpleBannerSide >= 0 && !d.teams[simpleBannerSide]) simpleBannerSide = 0;
+  buttons(byId('sBannerSide'), [[0, short(0)], [1, short(1)], [-1, 'Studio']], simpleBannerSide, v => { simpleBannerSide = Number(v); local.set('simpleBannerSide', simpleBannerSide); renderSimple(); });
+  const saved = savedBanners();
+  const quick = QUICK_BANNERS[d.sport];
+  const signature = JSON.stringify([saved.map(b => [b.id, b.text]), quick, simpleBannerSide, d.teams.map(t => t.name)]);
+  const box = byId('sBannerBtns');
+  if (box.dataset.sig !== signature) {
+    box.dataset.sig = signature;
+    const team = simpleBannerSide >= 0 ? d.teams[simpleBannerSide].name.toUpperCase() : '…';
+    box.innerHTML = saved.map((b, k) => `<button type="button" data-s="saved" data-k="${k}" class="saved">${esc(b.text.replace(/\{TEAM\}/g, team))}</button>`).join('')
+      + quick.map(t => `<button type="button" data-s="quick" data-text="${esc(t)}">${esc(t.replace(/\{TEAM\}/g, team))}</button>`).join('');
+  }
+  tickSimple();
+}
+
+function tickSimple() {
+  if (!document.body.classList.contains('simpleView') || !byId('sGame')) return;
+  const g = G();
+  const now = serverNow();
+  const editing = byId('sEditor').dataset.field;
+  if (editing !== 'game') setText('sGame', clockText(remaining(g.game, now), L().sport === 'basketball'));
+  if (editing !== 'aux') setText('sAux', Math.ceil(remaining(g.aux, now) / 1000));
+  const gameRunning = running(g.game, now);
+  const go = byId('sGameGo');
+  setText(go, gameRunning ? 'Stop' : 'Start');
+  go.classList.toggle('danger', gameRunning);
+  go.classList.toggle('primary', !gameRunning);
+  setText('sAuxGo', running(g.aux, now) ? 'Stop' : 'Start');
+  const banner = L().banner;
+  const up = banner && (!banner.until || now < banner.until);
+  byId('sBannerClear').disabled = !up;
+  byId('sBannerClear').textContent = up ? `Clear${banner.until ? ` ${Math.ceil((banner.until - now) / 1000)}s` : ''}` : 'Clear';
+  const obsOn = obs.state === 'on';
+  const chip = byId('sObs');
+  chip.classList.toggle('live', obsOn);
+  chip.textContent = obsOn ? 'OBS' : 'OBS OFF';
+  chip.title = obsOn ? 'Connected to OBS' : (obs.error || 'Not connected to OBS. Set it up in Setup ⚙ → Style → OBS connection.');
+}
+
+// Tap a readout to type a value: the score, the game clock, the shot/play clock or yards to go.
+function openSimpleEditor(target) {
+  const form = byId('sEditor');
+  const input = byId('sEditInput');
+  const field = target.dataset.edit;
+  form.dataset.field = field;
+  form.dataset.team = target.dataset.team || '';
+  input.value = target.textContent.trim();
+  input.inputMode = field === 'distance' ? 'text' : 'decimal';
+  input.placeholder = {game: 'MM:SS', aux: 'Seconds', score: 'Score', distance: '10 or Goal'}[field];
+  target.after(form);
+  form.hidden = false;
+  input.focus();
+  input.select();
+}
+function closeSimpleEditor() {
+  const form = byId('sEditor');
+  form.hidden = true;
+  form.dataset.field = '';
+  tickSimple();
+}
+
+function simpleClick(event) {
+  const editTarget = event.target.closest('.sEdit');
+  if (editTarget) { openSimpleEditor(editTarget); return; }
+  const b = event.target.closest('[data-s], [data-pick] button');
+  if (!b) return;
+  const group = b.closest('[data-pick]');
+  if (group) {
+    const key = group.dataset.pick;
+    const i = Number(group.dataset.team);
+    const value = Number(b.dataset.value);
+    changeGame(g => { g[key][i] = value; });
+    return;
+  }
+  const i = Number(b.dataset.team);
+  ({
+    bug: () => change(d => { d.bugVisible = !d.bugVisible; }),
+    full: () => setSimple(false),
+    gameGo: () => toggleClock('game'),
+    auxGo: () => toggleClock('aux'),
+    auxReset: () => resetAux(b.dataset.kind),
+    nudge: () => nudgeClock(b.dataset.key, Number(b.dataset.by)),
+    nextPeriod,
+    points: () => addPoints(i, Number(b.dataset.by)),
+    ball: () => changeGame(g => { g.possession = g.possession === i ? -1 : i; }),
+    down: () => changeGame(g => { g.down = Number(b.dataset.down); g.status = ''; }),
+    dist: () => changeGame(g => { g.distance = b.dataset.to; if (b.dataset.to === '10') g.down = 1; g.status = ''; }),
+    bannerClear: clearBanner,
+    quick: () => showBanner(b.dataset.text, simpleBannerSide),
+    saved: () => { const banner = savedBanners()[Number(b.dataset.k)]; if (banner) showBanner(banner.text, simpleBannerSide, {...bannerLook(banner), image: banner.image || '', seconds: Number.isFinite(banner.seconds) ? banner.seconds : undefined}); },
+  }[b.dataset.s] || (() => {}))();
+}
+byId('simple').addEventListener('click', simpleClick);
+byId('simple').addEventListener('submit', event => {
+  event.preventDefault();
+  const form = byId('sEditor');
+  const value = byId('sEditInput').value.trim();
+  const field = form.dataset.field;
+  const i = Number(form.dataset.team);
+  if (field === 'game') {
+    const ms = parseClock(value);
+    if (!Number.isFinite(ms) || ms > 60 * 60000) { toast('Use MM:SS, like 8:00 or 0:09.4', 'error'); return; }
+    setClock('game', ms);
+  } else if (field === 'aux') {
+    const n = Number(value);
+    if (!Number.isFinite(n)) { toast('Type the seconds, like 30', 'error'); return; }
+    setClock('aux', clamp(n, 0, 99) * 1000);
+  } else if (field === 'score') {
+    const n = Number(value);
+    if (!Number.isFinite(n) || value === '') { toast('Type a number', 'error'); return; }
+    changeGame(g => { g.score[i] = clamp(Math.round(n), 0, 299); });
+  } else if (field === 'distance') {
+    changeGame(g => { g.distance = /^g(oal)?$/i.test(value) ? 'Goal' : value.slice(0, 6); g.status = ''; });
+  }
+  closeSimpleEditor();
+});
+byId('simple').addEventListener('keydown', event => { if (event.key === 'Escape' && event.target.id === 'sEditInput') closeSimpleEditor(); });
+byId('simple').addEventListener('focusout', event => {
+  if (event.target.id === 'sEditInput') setTimeout(() => { if (!byId('sEditor').contains(document.activeElement)) closeSimpleEditor(); }, 150);
+});
+byId('simpleOn').onclick = () => setSimple(true);
+setInterval(tickSimple, 100);
+
 // ── Keyboard ────────────────────────────────────────────────────────────────
 byId('keysOn').checked = local.get('keys', false);
 byId('keysOn').onchange = event => local.set('keys', event.target.checked);
@@ -2356,6 +2575,7 @@ addEventListener('keydown', event => {
 function render() {
   if (!liveDoc.ready) return;
   renderLive();
+  renderSimple();
   renderStyle();
   if (!draftLoaded) { draftLoaded = true; loadDraftForm(); }
   else options(byId('gSide'), sideOptions());
@@ -2392,6 +2612,7 @@ byId('signOut').onclick = signOut;
     feedKey = session.feedKey;
     fanKey = session.fanKey || '';
     if (LOCAL) document.body.classList.add('obsMode');
+    setSimple(local.get('view', LOCAL ? 'simple' : 'full') === 'simple');
     byId('fansUrl').value = new URL('/fans/' + fanKey, location.origin).href;
     byId('fansOpen').href = byId('fansUrl').value;
     byId('feedUrl').value = new URL('/api/feed?key=' + feedKey, location.origin).href;
