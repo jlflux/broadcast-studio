@@ -36,6 +36,7 @@
 </header>
 <div id="startupError" class="login card" hidden></div>
 <main id="app" hidden>
+  <section id="simple" class="simple" aria-label="Simple live controls"></section>
   <div class="bar between">
     <div class="row">
       <div class="segmented" id="sportPicker" role="group" aria-label="Sport">
@@ -47,6 +48,7 @@
     <div class="row">
       <button type="button" id="prevGame" class="liveOnly" hidden>◀ Back</button><button type="button" id="nextGame" class="liveOnly" hidden></button>
       <div class="segmented liveOnly" id="scoringMode" role="group" aria-label="Scoring" title="Score buttons: the big point buttons. Stat keeper: tap players and plays (the score comes from the stats)."><button type="button" data-mode="buttons">Score buttons</button><button type="button" data-mode="stats">Stat keeper</button></div>
+      <button type="button" id="simpleOn" class="ghost" title="A small live panel for an OBS dock: clocks, score, timeouts, fouls and banners">▤ Simple view</button>
       <button type="button" id="previewToggle" class="ghost liveOnly" title="Show the program monitor in a small window">▣ Preview</button>
     </div>
     <div class="row" id="statsSync" hidden><span class="muted" id="statsSyncText"></span><button id="statsSyncApply" type="button">Set scorebug to stats</button></div>

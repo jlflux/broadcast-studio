@@ -288,3 +288,91 @@ dialog.wide{width:min(1100px,calc(100% - 24px));max-height:calc(100vh - 40px)}
 /* OBS mode (running inside OBS, no server): hide what needs the cloud. */
 .obsMode .cloudOnly{display:none!important}
 body:not(.obsMode) .obsOnly{display:none!important}
+
+/* Simple view: a small live panel for an OBS dock. Wide, short docks get a
+   landscape layout (teams on the sides, clocks in the middle); narrow ones stack. */
+body:not(.simpleView) #simple{display:none!important}
+body.simpleView header.top,body.simpleView #app>:not(#simple){display:none!important}
+body.simpleView main{width:calc(100% - 10px);max-width:1100px}
+body.simpleView{font-size:13px}
+.simple{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;padding:5px 0 6px}
+.simple .label{margin:0;font-size:10.5px}
+.simple button{min-height:30px;padding:0 8px;font-size:14px}
+.simple .segmented{display:flex;min-width:0}
+.simple .segmented button{flex:1 1 auto;min-width:0;padding:0 3px;min-height:28px;font-size:13px;overflow:hidden;text-overflow:ellipsis}
+.sHead{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.sHead #sBug{flex:1;min-height:34px;font-size:15px}
+.sHead #sBug[aria-pressed="true"]{background:#b3262d;border-color:#d83a42;color:#fff}
+.sHead #sSetup{padding:0 4px}
+.sPeriodRow{display:flex;gap:4px;order:5;flex:1 1 100%;min-width:0}
+.sPeriodRow .segmented{flex:1}
+.sPeriodRow>button{flex:none}
+.sBody{display:grid;grid-template-columns:1fr 1fr;grid-template-areas:"mid mid" "t0 t1";gap:6px}
+#sTeam0{grid-area:t0}#sTeam1{grid-area:t1}
+.sMid{grid-area:mid;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:6px;min-width:0}
+.sMid>:not(.sClock){grid-column:1/-1}
+.sClock{background:var(--sub-card);border:1px solid var(--line);border-radius:9px;padding:4px 7px 6px;display:grid;gap:3px;align-content:start;position:relative;min-width:0}
+.sClock .readWrap{display:flex;align-items:center;justify-content:space-between;gap:4px}
+.sClock .readout{font-size:38px;line-height:1;cursor:text}
+.sClock .nudge button{width:26px;height:18px}
+.sClock>.big{min-height:34px;font-size:16px}
+.sAuxBtns{display:flex;gap:4px}
+.sAuxBtns button{flex:1;min-height:34px;padding:0 4px}
+.sTeam{--team-color:#666;background:var(--sub-card);border:1px solid var(--line);border-top:4px solid var(--team-color);border-radius:9px;padding:4px 6px 6px;display:grid;gap:4px;min-width:0;position:relative;align-content:start}
+.sName{display:flex;align-items:center;justify-content:space-between;gap:4px;min-width:0}
+.sName b{font:800 17px/1.1 "Barlow Condensed",Arial Narrow,sans-serif;text-transform:uppercase;letter-spacing:.03em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sName .bonusTag{flex:none;font-size:10px;font-weight:800;letter-spacing:.06em;background:var(--amber);color:var(--amber-ink);border-radius:3px;padding:1px 5px}
+.sScore{font-size:44px;line-height:.95;text-align:center;cursor:text}
+.sPts{display:flex;gap:4px}
+.sPts button{flex:1 1 0;min-width:0;min-height:36px;font-size:18px;padding:0}
+.sPts button.minus{flex:.8 1 0;color:#ffb4b6;font-size:16px}
+.sLine{display:grid;gap:1px}
+.sLine>span{font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--sub)}
+.sPick button{min-height:26px!important;font-size:13px!important;flex:1 1 0!important}
+.sPossRow,.sStatus{display:grid;grid-template-columns:44px minmax(0,1fr);align-items:center;gap:6px}
+.sStatus .row{gap:4px;flex-wrap:nowrap}
+.sStatus .row button{flex:1;min-width:0;padding:0 2px;overflow:hidden;text-overflow:ellipsis}
+.sDown{display:flex;align-items:center;gap:4px}
+.sDown .segmented{flex:1.6}
+.sDown button{padding:0 6px}
+.sDist{font:800 22px/1 "Barlow Condensed",sans-serif;min-width:38px;text-align:center;cursor:text;border-bottom:1px dashed var(--line-hi)}
+.sBanners{border-top:1px solid var(--line);padding-top:6px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.sSide{flex:none}
+.sSide button{flex:none!important;padding:0 7px!important;max-width:80px}
+.sBannerBtns{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:4px;flex:1 1 100%;order:5}
+.sBannerBtns button{min-height:30px;font-size:12.5px;padding:0 6px;overflow:hidden;text-overflow:ellipsis}
+.sBannerBtns button.saved{border-color:#6b5313;color:#ffd77a}
+#sBannerClear{margin-left:auto}
+.sEditor{display:flex;gap:4px;align-items:center;position:absolute;z-index:5;left:4px;top:18px;background:var(--card);padding:5px;border:1px solid var(--amber);border-radius:8px;box-shadow:0 6px 18px #0009}
+.sEditor input{min-height:34px!important;font-size:18px!important;width:96px!important}
+.sDown{position:relative}.sDown .sEditor{top:-4px;left:auto;right:0}
+#simpleOn{min-height:32px;font-size:13px}
+@media(max-width:360px){.sPeriodRow .nx{display:none}.simple .sPeriodRow .segmented button{font-size:12.5px;padding:0 1px}}
+
+/* Landscape: wide, short docks (about 520px and up). Everything fits one screen. */
+@media(min-width:520px){
+  .sHead{flex-wrap:nowrap}
+  .sHead #sBug{flex:none;width:112px;font-size:14px;padding:0 4px}
+  .sPeriodRow{order:0;flex:1 1 auto}
+  .sPeriodRow .nx{display:none}
+  .sBody{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr) minmax(0,1fr);grid-template-areas:"t0 mid t1"}
+  .sMid{grid-template-columns:1fr;align-content:start}
+  .sClock{grid-template-columns:34px minmax(0,1fr) auto;align-items:center;column-gap:6px;padding:3px 6px}
+  .sClock .label{font-size:10px}
+  .sClock .readout{font-size:34px}
+  .sClock>.big,.sAuxBtns button{min-height:32px;font-size:14px}
+  .sClock>.big{min-width:62px}
+  .sAuxBtns{gap:3px}
+  .sBanners{flex-wrap:nowrap}
+  .sBannerBtns{order:0;flex:1 1 auto;min-width:0;display:flex;overflow-x:auto;scrollbar-width:thin;grid-template-columns:none}
+  .sBannerBtns button{flex:none;max-width:170px}
+  #sBannerClear{margin-left:0;flex:none}
+  .sScore{font-size:40px}
+}
+.sBall{min-height:32px!important;margin-top:2px}
+.sBall[aria-pressed="true"]{background:var(--amber)!important;color:var(--amber-ink)!important}
+@media(min-width:520px){
+  .sBody.football{grid-template-columns:minmax(0,.8fr) minmax(0,1.5fr) minmax(0,.8fr)}
+  .sStatus{grid-template-columns:40px minmax(0,1fr)}
+  .sStatus .row button{font-size:13px}
+}
