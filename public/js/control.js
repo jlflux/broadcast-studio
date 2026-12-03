@@ -1385,7 +1385,7 @@ let ssPrefix = local.get('ssPrefix', 'SS ');
 byId('ssPrefix').value = ssPrefix;
 byId('ssPrefix').oninput = event => { ssPrefix = event.target.value; local.set('ssPrefix', ssPrefix); };
 var scoreSightIn = LOCAL ? createScoreSightIn(obs, () => ({enabled: true, prefix: ssPrefix}),
-  values => change(d => applyFeed(d, values, serverNow()) || false).catch(() => {})) : null;
+  values => liveDoc.ready && change(d => applyFeed(d, values, serverNow()) || false).catch(() => {})) : null;
 var obsSender = LOCAL ? createSender(obs, () => (liveDoc.ready && tickerDoc.ready
   ? {live: liveDoc.doc, ticker: tickerDoc.doc, revision: `${liveDoc.packet.revision}.${tickerDoc.packet.revision}`} : null)) : null;
 function publishObs() { obsSender?.publish(); }

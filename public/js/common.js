@@ -245,7 +245,8 @@ export class Doc {
   // change(draft) mutates a copy of the newest doc; return false to cancel.
   // Resolves true when saved.
   commit(change) {
-    return this.work = this.work.then(async () => {
+    // Saves run one at a time. A failed save must not block the ones after it.
+    return this.work = this.work.catch(() => {}).then(async () => {
       while (this.busy) await new Promise(resolve => setTimeout(resolve, 25));
       // Not loaded yet (or the first load failed): try once more right now.
       if (!this.packet) await this.poll(true);
