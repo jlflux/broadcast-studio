@@ -39,7 +39,8 @@ export class ObsLink {
   setState(state, error = '') {
     this.state = state;
     this.error = error;
-    this.onChange(this);
+    // A mistake in the page's handler must never stall the connection.
+    try { this.onChange(this); } catch (err) { console.error(err); }
   }
 
   connect(url, password = '') {

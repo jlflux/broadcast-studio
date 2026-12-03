@@ -17,6 +17,7 @@ import {linkRosters, playsSport, rosterFor, savedTeamFor, sortTeams, teamLabel, 
 import {CLOCK_LABEL, FULL_KINDS, LINEUP_MAX, autoKicker, defaultFullDrafts, keysFull, leadersFull, lineupFull, matchupFull, statsFull, upNextFull} from './fullscreens.js';
 import {GENERAL_EVENTS, INPUT_EVENTS, ObsLink} from './obs.js';
 import {createSender} from './obs-bridge.js';
+import {cleanBreaks, createBreaks, findMedia, timeLeft} from './commercials.js';
 import {exportAll, importAll} from './local-store.js';
 
 // ── Documents ───────────────────────────────────────────────────────────────
@@ -1336,6 +1337,8 @@ let wipeSide = local.get('wipeSide', -1);
 // In OBS mode the dock also sends the scorebug to the graphics through OBS.
 const obs = new ObsLink(() => {
   renderObs();
+  if (obs.state !== 'on') breaks?.reset();
+  if (breaksReady) { renderBreaksCard(); renderBreakRow(); }
   if (obs.state === 'on') { obsSender?.reset(); publishObs(); textOut.reset(); textOut.update(liveDoc.doc, serverNow()); scoreSightIn?.prime().catch(() => {}); }
 }, LOCAL ? {events: (1 << 2) | GENERAL_EVENTS | INPUT_EVENTS, onEvent: (type, data) => { obsSender?.hear(type, data); scoreSightIn?.hear(type, data); }} : {});
 
@@ -2338,6 +2341,141 @@ byId('feedEnabled').onchange = event => change(d => {
 byId('feedHome').onchange = event => change(d => { d.feed = {...feedDefaults(), ...(d.feed || {}), homeSide: Number(event.target.value), last: {}}; });
 byId('feedCopy').onclick = () => copyText(byId('feedUrl').value, 'Feed URL');
 
+// ── Commercials ────────────────────────────────────────────────────────────
+// Each commercial is an OBS scene with a video in it. Pressing one switches to
+// that scene (under a wipe, with OBS's Fade, or as a cut), plays the video from
+// the top, and switches back to the scene that was live when the video ends.
+let breakSettings = cleanBreaks(local.get('breaks', null));
+let breakState = null;
+const saveBreaks = () => local.set('breaks', breakSettings);
+
+// Use one of OBS's transitions for a switch, then put the usual one back.
+async function borrowTransition(name, fn) {
+  let previous = '';
+  try {
+    const current = await obs.request('GetCurrentSceneTransition');
+    if (current.transitionName !== name) {
+      await obs.request('SetCurrentSceneTransition', {transitionName: name});
+      previous = current.transitionName;
+    }
+  } catch {}
+  try { return await fn(); } finally {
+    if (previous) setTimeout(() => obs.request('SetCurrentSceneTransition', {transitionName: previous}).catch(() => {}), name === 'Fade' ? 1500 : 400);
+  }
+}
+async function goToScene(scene, how, after) {
+  await borrowTransition(how === 'fade' ? 'Fade' : 'Cut', async () => {
+    if (how === 'wipe') {
+      let t = null;
+      const ok = await change(d => { t = newTransition(d.style, serverNow(), wipeSide, uid()); d.transition = t; });
+      if (!ok || !t) throw new Error('The wipe did not start.');
+      await new Promise(resolve => setTimeout(resolve, Math.max(0, coverAt(t) - serverNow())));
+    }
+    await obs.setScene(scene);
+    await after?.();
+  });
+}
+var breaks = createBreaks(obs, {
+  getSettings: () => breakSettings,
+  goTo: goToScene,
+  onChange: state => { breakState = state; renderBreakRow(); renderBreakState(); },
+  onError: fail,
+});
+var breaksReady = true;
+const playBreak = index => breaks.play(index).catch(fail);
+const endBreak = () => breaks.back().catch(fail);
+
+function sceneOptions(selected) {
+  const names = obs.scenes.slice();
+  if (selected && !names.includes(selected)) names.unshift(selected);
+  return `<option value="">Pick an OBS scene…</option>` + names.map(name =>
+    `<option value="${esc(name)}"${name === selected ? ' selected' : ''}>${esc(name)}${obs.state === 'on' && !obs.scenes.includes(name) ? ' (not in OBS)' : ''}</option>`).join('');
+}
+function renderBreakState() {
+  const chip = byId('breakState');
+  if (!chip) return;
+  chip.textContent = breakState ? `ON AIR · ${breakState.label.toUpperCase()}` : obs.state === 'on' ? 'READY' : 'NEEDS OBS';
+  chip.classList.toggle('live', Boolean(breakState));
+}
+function renderBreaksCard(force = false) {
+  byId('breakHow').value = breakSettings.how;
+  byId('breakAuto').checked = breakSettings.auto;
+  renderBreakState();
+  const box = byId('breakSlots');
+  const signature = JSON.stringify([breakSettings.slots.length, obs.scenes, obs.state === 'on']);
+  if (!force && box.dataset.sig === signature) return;
+  box.dataset.sig = signature;
+  box.innerHTML = breakSettings.slots.length ? breakSettings.slots.map((slot, k) => `
+    <div class="breakRow">
+      <input data-k="${k}" data-f="label" value="${esc(slot.label)}" placeholder="Commercial ${k + 1}" maxlength="24" aria-label="Button label">
+      <select data-k="${k}" data-f="scene" aria-label="OBS scene">${sceneOptions(slot.scene)}</select>
+      <span class="muted breakFound" id="breakFound${k}"></span>
+      <button type="button" class="ghost" data-play="${k}" title="Play it now">▶</button>
+      <button type="button" class="ghost" data-rm="${k}" aria-label="Remove">✕</button>
+    </div>`).join('')
+    : '<p class="muted" style="margin:0">No commercials yet. Add one, then pick the OBS scene its video is in.</p>';
+  byId('breakAdd').disabled = breakSettings.slots.length >= 8;
+}
+byId('breakHow').onchange = event => { breakSettings.how = event.target.value; saveBreaks(); };
+byId('breakAuto').onchange = event => { breakSettings.auto = event.target.checked; saveBreaks(); };
+byId('breakAdd').onclick = () => {
+  breakSettings.slots.push({label: '', scene: ''});
+  saveBreaks();
+  renderBreaksCard(true);
+  renderBreakRow();
+};
+byId('breakSlots').addEventListener('input', event => {
+  const k = Number(event.target.dataset.k);
+  const field = event.target.dataset.f;
+  if (!field || !breakSettings.slots[k]) return;
+  breakSettings.slots[k][field] = event.target.value.slice(0, field === 'label' ? 24 : 200);
+  saveBreaks();
+  renderBreakRow();
+});
+byId('breakSlots').addEventListener('click', event => {
+  const rm = event.target.closest('[data-rm]');
+  const play = event.target.closest('[data-play]');
+  if (rm) {
+    breakSettings.slots.splice(Number(rm.dataset.rm), 1);
+    saveBreaks();
+    renderBreaksCard(true);
+    renderBreakRow();
+  } else if (play) playBreak(Number(play.dataset.play));
+});
+byId('breakCheck').onclick = async () => {
+  if (obs.state !== 'on') { toast('Connect OBS first (OBS connection, above).', 'error'); return; }
+  let missing = 0;
+  for (const [k, slot] of breakSettings.slots.entries()) {
+    const out = byId('breakFound' + k);
+    if (!slot.scene) { out.textContent = 'Pick a scene'; missing++; continue; }
+    if (!obs.scenes.includes(slot.scene)) { out.textContent = 'Scene not in OBS'; missing++; continue; }
+    const media = await findMedia(obs, slot.scene).catch(() => '');
+    out.textContent = media ? `🎬 ${media}` : 'No video in this scene';
+    if (!media) missing++;
+  }
+  toast(missing ? `${missing} commercial${missing === 1 ? '' : 's'} need attention.` : 'Every commercial has a scene and a video.', missing ? 'error' : undefined);
+};
+
+// ── Starting lineups from the Simple view ──────────────────────────────────
+// Uses the starters picked on Setup → Full-screens → Lineup for each team.
+function lineupPicks(side) {
+  const roster = fsRoster(side);
+  return (fsDrafts.lineup.picks[`${L().sport}:${side}`] || []).map(id => roster.find(p => pid(p) === id)).filter(Boolean);
+}
+async function takeLineupLower(side) {
+  const team = L().teams[side];
+  const players = lineupPicks(side);
+  if (!players.length) { toast(`Pick ${team.name}'s starters first: Setup ⚙ → Full-screens → Lineup.`, 'error'); return; }
+  for (const p of players) {
+    if (p.photo && !validImage(p.photo) && !fsPhotos.get(p.photo)) {
+      const data = await photoData(p.photo);
+      if (data) fsPhotos.set(p.photo, data);
+    }
+  }
+  const full = {...lineupFull({...fsDrafts.lineup, side}, players.map(p => ({...p, photo: fsPhoto(p.photo)})), L().sport), mode: 'lower'};
+  await change(d => { d.full = {...full, id: uid(), showAt: serverNow(), hideAt: 0}; }, `${team.short || team.name} starters are up`);
+}
+
 // ── Simple view ─────────────────────────────────────────────────────────────
 // A narrow live panel for an OBS dock: clocks, period, score, timeouts, fouls,
 // possession, status and banners. Everything else lives in the full panel
@@ -2352,6 +2490,31 @@ function setSimple(on) {
   local.set('view', on ? 'simple' : 'full');
   if (on && liveDoc.ready) renderSimple();
 }
+
+// Fit the panel to the dock: pick the layout from the dock's shape, lay it out
+// at a base size, then zoom so it fills the dock without scrolling.
+function fitSimple() {
+  const box = byId('simple');
+  if (!document.body.classList.contains('simpleView') || !box.firstElementChild) return;
+  const W = window.innerWidth;
+  const H = window.innerHeight;
+  const land = W / H >= 1.2;
+  box.classList.toggle('sLand', land);
+  box.style.zoom = 1;
+  box.style.minHeight = '';
+  let base = land ? 600 : 380;
+  box.style.width = base + 'px';
+  if (land) {
+    // Wider docks get a wider layout instead of empty bands on the sides.
+    base = clamp(Math.round(box.offsetHeight * W / H), 560, 960);
+    box.style.width = base + 'px';
+  }
+  const zoom = clamp(Math.min((W - 8) / base, (H - 4) / box.offsetHeight), 0.7, 3);
+  box.style.zoom = zoom;
+  // Any height left over goes to the rows, so there's no empty band at the bottom.
+  box.style.minHeight = Math.floor((H - 4) / zoom) + 'px';
+}
+window.addEventListener('resize', () => fitSimple());
 
 function buildSimple(d) {
   const sport = d.sport;
@@ -2392,6 +2555,12 @@ function buildSimple(d) {
         <div class="sStatus"><span class="label">Status</span><div class="row" id="sStatus"></div></div>
       </div>
       ${team(1)}
+    </div>
+    <div class="sBreak">
+      <span class="label">Lineup</span>
+      <div class="row sLineups"><button type="button" data-s="lineup" data-team="0" id="sLineup0"></button><button type="button" data-s="lineup" data-team="1" id="sLineup1"></button><button type="button" class="ghost" data-s="fullClear" id="sFullClear">Clear</button></div>
+      <span class="label sBreakLabel">Break</span>
+      <div class="sAds" id="sAds"></div>
     </div>
     <div class="sBanners">
       <span class="label">Banner</span><div class="segmented sSide" id="sBannerSide" role="group" aria-label="Banner color"></div>
@@ -2446,7 +2615,32 @@ function renderSimple() {
     box.innerHTML = saved.map((b, k) => `<button type="button" data-s="saved" data-k="${k}" class="saved">${esc(b.text.replace(/\{TEAM\}/g, team))}</button>`).join('')
       + quick.map(t => `<button type="button" data-s="quick" data-text="${esc(t)}">${esc(t.replace(/\{TEAM\}/g, team))}</button>`).join('');
   }
+  [0, 1].forEach(i => {
+    const b = byId('sLineup' + i);
+    const n = lineupPicks(i).length;
+    b.textContent = `${short(i)} starters${n ? '' : ' (none)'}`;
+    b.title = n ? `Starting lineup lower third (${n} players)` : 'Pick the starters in Setup ⚙ → Full-screens → Lineup';
+  });
+  renderBreakRow();
   tickSimple();
+  fitSimple();
+}
+
+function renderBreakRow() {
+  const box = byId('sAds');
+  if (!box || !document.body.classList.contains('simpleView')) return;
+  let html;
+  if (breakState) {
+    const left = timeLeft(breakState);
+    const word = {starting: 'Going to', returning: 'Back to the game…', ended: 'Ended:'}[breakState.phase];
+    html = `<span class="sAdNow">${breakState.phase === 'returning' ? esc(word) : `▶ ${word ? esc(word) + ' ' : ''}<b>${esc(breakState.label)}</b>${left && breakState.phase === 'playing' ? ` <em>${left}</em>` : ''}`}</span>`
+      + `<button type="button" class="primary" data-s="adBack"${breakState.phase === 'playing' || breakState.phase === 'ended' ? '' : ' disabled'}>↩ Back to game</button>`;
+  } else if (breakSettings.slots.length) {
+    html = breakSettings.slots.map((slot, k) => `<button type="button" data-s="ad" data-k="${k}"${slot.scene ? '' : ' disabled title="Pick its scene in Setup ⚙ → Style → Commercials"'}>${esc(slot.label || slot.scene || `Commercial ${k + 1}`)}</button>`).join('');
+  } else {
+    html = '<button type="button" class="ghost" data-s="adSetup">+ Set up commercials</button>';
+  }
+  if (box.dataset.html !== html) { box.dataset.html = html; box.innerHTML = html; }
 }
 
 function tickSimple() {
@@ -2462,6 +2656,12 @@ function tickSimple() {
   go.classList.toggle('danger', gameRunning);
   go.classList.toggle('primary', !gameRunning);
   setText('sAuxGo', running(g.aux, now) ? 'Stop' : 'Start');
+  // Lineup buttons light while that team's lineup lower third is up (it can be
+  // timed to start a moment from now, so this follows the clock).
+  const full = L().full;
+  const fullOn = fullUp(full, now);
+  [0, 1].forEach(i => byId('sLineup' + i)?.setAttribute('aria-pressed', String(Boolean(fullOn && full.kind === 'lineup' && full.mode === 'lower' && full.side === i))));
+  if (byId('sFullClear')) byId('sFullClear').disabled = !(full && (fullOn || now < full.showAt));
   const banner = L().banner;
   const up = banner && (!banner.until || now < banner.until);
   byId('sBannerClear').disabled = !up;
@@ -2522,6 +2722,11 @@ function simpleClick(event) {
     down: () => changeGame(g => { g.down = Number(b.dataset.down); g.status = ''; }),
     dist: () => changeGame(g => { g.distance = b.dataset.to; if (b.dataset.to === '10') g.down = 1; g.status = ''; }),
     bannerClear: clearBanner,
+    lineup: () => takeLineupLower(i).catch(fail),
+    fullClear: fsClear,
+    ad: () => playBreak(Number(b.dataset.k)),
+    adBack: endBreak,
+    adSetup: () => { setSimple(false); setTab('style'); byId('breaksCard').scrollIntoView({block: 'start'}); },
     quick: () => showBanner(b.dataset.text, simpleBannerSide),
     saved: () => { const banner = savedBanners()[Number(b.dataset.k)]; if (banner) showBanner(banner.text, simpleBannerSide, {...bannerLook(banner), image: banner.image || '', seconds: Number.isFinite(banner.seconds) ? banner.seconds : undefined}); },
   }[b.dataset.s] || (() => {}))();
@@ -2613,6 +2818,7 @@ byId('signOut').onclick = signOut;
     fanKey = session.fanKey || '';
     if (LOCAL) document.body.classList.add('obsMode');
     setSimple(local.get('view', LOCAL ? 'simple' : 'full') === 'simple');
+    renderBreaksCard(true);
     byId('fansUrl').value = new URL('/fans/' + fanKey, location.origin).href;
     byId('fansOpen').href = byId('fansUrl').value;
     byId('feedUrl').value = new URL('/api/feed?key=' + feedKey, location.origin).href;

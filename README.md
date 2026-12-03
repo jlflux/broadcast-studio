@@ -105,6 +105,12 @@ Everything runs inside OBS on your laptop: the control panel is an OBS dock, the
 
 How it talks: the dock saves to its own browser storage and sends the scorebug and ticker to the graphics as OBS WebSocket custom events (images go once each). The dock's preview monitors read the same storage directly.
 
+**Simple view.** In OBS mode the dock opens in a small live panel that scales to fill the dock: period, game and shot (or play) clocks with ▲/▼, score buttons, timeouts, fouls with the bonus, possession, status, starting lineups, commercials and banners. Tap a score, a clock or yards to go to type a value. **Setup ⚙** opens the full panel; **▤ Simple view** comes back. A wide dock gets teams on the sides; a tall, narrow one stacks.
+
+**Starting lineups.** Pick each team's starters once in Setup → Full-screens → Lineup. The Simple view's **Lineup** buttons then put that team's starting lineup up as a lower third (above the scorebug); **Clear** takes it down.
+
+**Commercials.** Put each video (a Media Source) in its own OBS scene, then list those scenes in Setup → Style → Commercials. In the Simple view, a commercial button switches OBS to its scene, plays the video from the top and switches back to the scene that was live when the video ends (or when you press **↩ Back to game**). Pick **Wipe** (the branded wipe, in the color chosen on the Transition card; add the overlay to the commercial scenes with Add Existing), **Fade** (OBS's fade; your usual transition is put back afterwards) or **Cut**. **Check scenes** confirms each scene exists and has a video. Commercials also work from the online version whenever the panel is connected to OBS.
+
 **Canva scoreboard as a backup.** Setup → Scoreboard data → OBS text sources keeps plain text sources (HomeTeam, AwayTeam, HomeScore, AwayScore, Clock, Quarter, ShotClock, HomeFouls, AwayFouls, HomeBonus, AwayBonus, HomeTimeouts, AwayTimeouts, Possession, DownDistance, HomeRecord, AwayRecord) filled in from the scorebug. Rename any of them to match your sources and use **Check sources**. This works from the online version too, whenever the control panel is connected to OBS.
 
 **ScoreSight in OBS mode.** Have ScoreSight write its boxes into OBS text sources that start with a prefix (default `SS `, like *SS Home Score*, *SS Time*). The dock reads them and they show up in Setup → Scoreboard data like the online feed does; check *Send ScoreSight readings to the scorebug* to let them drive it. Any field can still be changed by hand.
