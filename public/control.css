@@ -293,7 +293,9 @@ body:not(.obsMode) .obsOnly{display:none!important}
    landscape layout (teams on the sides, clocks in the middle); narrow ones stack. */
 body:not(.simpleView) #simple{display:none!important}
 body.simpleView header.top,body.simpleView #app>:not(#simple){display:none!important}
-body.simpleView main{width:calc(100% - 10px);max-width:1100px}
+body.simpleView main{width:auto;max-width:none;margin:0;padding:0}
+body.simpleView{overflow:hidden}
+#simple{margin:0 auto;transform-origin:top left}
 body.simpleView{font-size:13px}
 .simple{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;padding:5px 0 6px}
 .simple .label{margin:0;font-size:10.5px}
@@ -350,29 +352,49 @@ body.simpleView{font-size:13px}
 @media(max-width:360px){.sPeriodRow .nx{display:none}.simple .sPeriodRow .segmented button{font-size:12.5px;padding:0 1px}}
 
 /* Landscape: wide, short docks (about 520px and up). Everything fits one screen. */
-@media(min-width:520px){
-  .sHead{flex-wrap:nowrap}
-  .sHead #sBug{flex:none;width:112px;font-size:14px;padding:0 4px}
-  .sPeriodRow{order:0;flex:1 1 auto}
-  .sPeriodRow .nx{display:none}
-  .sBody{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr) minmax(0,1fr);grid-template-areas:"t0 mid t1"}
-  .sMid{grid-template-columns:1fr;align-content:start}
-  .sClock{grid-template-columns:34px minmax(0,1fr) auto;align-items:center;column-gap:6px;padding:3px 6px}
-  .sClock .label{font-size:10px}
-  .sClock .readout{font-size:34px}
-  .sClock>.big,.sAuxBtns button{min-height:32px;font-size:14px}
-  .sClock>.big{min-width:62px}
-  .sAuxBtns{gap:3px}
-  .sBanners{flex-wrap:nowrap}
-  .sBannerBtns{order:0;flex:1 1 auto;min-width:0;display:flex;overflow-x:auto;scrollbar-width:thin;grid-template-columns:none}
-  .sBannerBtns button{flex:none;max-width:170px}
-  #sBannerClear{margin-left:0;flex:none}
-  .sScore{font-size:40px}
-}
+.sLand .sHead{flex-wrap:nowrap}
+.sLand .sHead #sBug{flex:none;width:112px;font-size:14px;padding:0 4px}
+.sLand .sPeriodRow{order:0;flex:1 1 auto}
+.sLand .sPeriodRow .nx{display:none}
+.sLand .sBody{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr) minmax(0,1fr);grid-template-areas:"t0 mid t1"}
+.sLand .sMid{grid-template-columns:1fr;align-content:start}
+.sLand .sClock{grid-template-columns:34px minmax(0,1fr) auto;align-items:center;column-gap:6px;padding:3px 6px}
+.sLand .sClock .label{font-size:10px}
+.sLand .sClock .readout{font-size:34px}
+.sLand .sClock>.big,.sLand .sAuxBtns button{min-height:32px;font-size:14px}
+.sLand .sClock>.big{min-width:62px}
+.sLand .sAuxBtns{gap:3px}
+.sLand .sBanners{flex-wrap:nowrap}
+.sLand .sBannerBtns{order:0;flex:1 1 auto;min-width:0;display:flex;overflow-x:auto;scrollbar-width:thin;grid-template-columns:none}
+.sLand .sBannerBtns button{flex:none;max-width:170px}
+.sLand #sBannerClear{margin-left:0;flex:none}
+.sLand .sScore{font-size:40px}
 .sBall{min-height:32px!important;margin-top:2px}
 .sBall[aria-pressed="true"]{background:var(--amber)!important;color:var(--amber-ink)!important}
-@media(min-width:520px){
-  .sBody.football{grid-template-columns:minmax(0,.8fr) minmax(0,1.5fr) minmax(0,.8fr)}
-  .sStatus{grid-template-columns:40px minmax(0,1fr)}
-  .sStatus .row button{font-size:13px}
-}
+.sLand .sBody.football{grid-template-columns:minmax(0,.8fr) minmax(0,1.5fr) minmax(0,.8fr)}
+.sLand .sStatus{grid-template-columns:40px minmax(0,1fr)}
+.sLand .sStatus .row button{font-size:13px}
+
+/* Spread spare height through the panel instead of leaving it empty. */
+.simple{grid-template-rows:auto 1fr auto auto;align-content:stretch}
+.sBody{align-content:stretch}
+.sTeam{align-content:space-evenly}
+.sLand .sMid{align-content:stretch}
+.sLand .sClock{align-content:center}
+.simple:not(.sLand) .sBody{grid-template-rows:auto 1fr}
+.simple:not(.sLand) .sMid{align-content:start}
+
+/* Lineups and commercials row in the Simple view. */
+.sBreak{display:flex;align-items:center;gap:6px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:6px}
+.sLineups{gap:4px;flex-wrap:nowrap}
+.sLineups button{padding:0 8px;font-size:13px}
+.sLineups button[aria-pressed="true"]{background:var(--amber);color:var(--amber-ink);border-color:var(--amber)}
+.sAds{display:flex;gap:4px;align-items:center;min-width:0;flex:1 1 100%}
+.sAds button{flex:none;font-size:13px;padding:0 9px;max-width:170px;overflow:hidden;text-overflow:ellipsis}
+.sAdNow{flex:1;min-width:0;font:700 14px/1.1 "Barlow Condensed",sans-serif;text-transform:uppercase;letter-spacing:.03em;color:#ffb4b6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sAdNow b{color:#fff}.sAdNow em{font-style:normal;color:var(--amber);margin-left:4px}
+.sLand .sBreak{flex-wrap:nowrap}
+.sLand .sAds{flex:1 1 auto;overflow-x:auto;scrollbar-width:thin}
+.sLand .sBreakLabel{margin-left:6px}
+.breakRow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) minmax(0,1fr) auto auto;gap:6px;align-items:center}
+.breakFound{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
