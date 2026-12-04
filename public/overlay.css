@@ -143,7 +143,7 @@ html,body{width:100%;height:100%;margin:0;overflow:hidden;background:transparent
 .ribbon .left .score{clip-path:polygon(0 0,100% 0,calc(100% - 16px) 100%,0 100%);padding-right:12px}
 .ribbon .right .score{clip-path:polygon(0 0,100% 0,100% 100%,16px 100%);padding-left:12px}
 .ribbon .poss{display:none}
-.ribbon .center{margin:0 -12px;position:relative;z-index:1;display:flex;flex-direction:column;justify-content:center;clip-path:polygon(16px 0,calc(100% - 16px) 0,100% 100%,0 100%);background:linear-gradient(180deg,var(--dark-hi,#1d2633),var(--dark))}
+.ribbon .center{margin:0 -17px;position:relative;z-index:1;display:flex;flex-direction:column;justify-content:center;clip-path:polygon(16px 0,calc(100% - 16px) 0,100% 100%,0 100%);background:linear-gradient(180deg,var(--dark-hi,#1d2633),var(--dark))}
 .ribbon .timing{display:flex;align-items:center;justify-content:center;gap:8px;padding:0 20px}
 .ribbon .parrow{border-top-width:10px;border-bottom-width:10px}
 .ribbon .parrow.left{border-right-width:11px}
