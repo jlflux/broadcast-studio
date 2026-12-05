@@ -267,7 +267,44 @@ function leaders(root, full, live) {
   root.append(rows);
 }
 
-const KINDS = {matchup, lineup, keys, stats, leaders};
+// Final score: floats over the game video (no backdrop). Each team: a white
+// strip with record, ranking and name over a team-color box with the logo and
+// the score. The middle has the brand logo over the label (FINAL).
+function final(root, full, live) {
+  const score = live.games[live.sport]?.score || full.score || [0, 0];
+  const row = el('div', 'fnRow');
+  const team = i => {
+    const t = live.teams[i];
+    const box = el('div', `fnTeam ${i ? 'right' : 'left'}`);
+    const top = el('div', 'fnTop');
+    top.append(el('span', 'fnRecord', t.record || ''));
+    const name = el('span', 'fnName');
+    const rank = String(t.rank || '').trim();
+    if (rank) name.append(el('small', 'fnRank', /^\d+$/.test(rank) ? `#${rank}` : rank));
+    const text = el('span', 'fnNameText', t.name);
+    name.append(text);
+    name.dataset.fit = '';
+    top.append(name);
+    const body = el('div', 'fnBody');
+    body.append(logo(t, 'fnLogo'), el('span', 'fnScore' + (String(score[i]).length > 2 ? ' wide' : ''), String(score[i] ?? 0)));
+    box.append(top, body);
+    return box;
+  };
+  const mid = el('div', 'fnMid');
+  const brand = el('div', 'fnBrand');
+  if (validImage(live.style.brandLogo)) brand.append(picture(live.style.brandLogo));
+  const label = el('div', 'fnLabel', full.kicker || 'Final');
+  label.dataset.fit = '';
+  mid.append(brand, label);
+  row.append(team(0), mid, team(1));
+  root.append(row);
+  if (full.title || full.subtitle) {
+    const line = el('div', 'fnLine', [full.title, full.subtitle].filter(Boolean).join(' · '));
+    root.append(line);
+  }
+}
+
+const KINDS = {matchup, lineup, keys, stats, leaders, final};
 
 // ── Lower-third versions ────────────────────────────────────────────────────
 // Same information as the full-screens, in a panel along the bottom of the
@@ -474,6 +511,7 @@ export function renderFull(root, full, live) {
   if (full.mode === 'lower' && LOWER_KINDS.includes(full.kind)) { renderLower(root, full, live); return; }
   root.className = `fs ${full.kind}`;
   paletteVars(root, live, full.kind === 'lineup' || full.kind === 'keys' ? full.side : -1);
+  if (full.kind === 'final') { final(root, full, live); return; }
   const two = ['matchup', 'stats', 'leaders'].includes(full.kind);
   root.append(el('div', two ? 'fsBg two' : 'fsBg'));
   (KINDS[full.kind] || keys)(root, full, live);

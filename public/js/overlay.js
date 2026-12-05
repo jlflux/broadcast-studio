@@ -187,7 +187,8 @@ function paintBug() {
     const foulsBox = field(i, 'foulsBox'); // not every layout shows team fouls for football
     if (foulsBox) foulsBox.hidden = !isHoops;
     if (isHoops && foulsBox) {
-      setText(field(i, 'fouls'), ['ribbon', 'badge', 'prime'].includes(style.layout) ? `${game.fouls[i]} FOULS` : `FOULS ${game.fouls[i]}`);
+      const word = game.fouls[i] === 1 ? 'FOUL' : 'FOULS';
+      setText(field(i, 'fouls'), ['ribbon', 'badge', 'prime'].includes(style.layout) ? `${game.fouls[i]} ${word}` : `${word} ${game.fouls[i]}`);
       field(i, 'bonus').hidden = game.fouls[1 - i] < settings.bonusAt;
     }
     field(i, 'poss').classList.toggle('on', possession === i);
@@ -196,7 +197,7 @@ function paintBug() {
   byId('possLeft')?.classList.toggle('on', possession === 0);
   byId('possRight')?.classList.toggle('on', possession === 1);
 
-  // Status (TIMEOUT, REVIEW, FLAG) pops out of the clock box as a tab.
+  // Status (TIMEOUT, HALFTIME, FLAG) pops out of the clock box as a tab.
   const pop = byId('statusPop');
   const status = game.status && show ? game.status : '';
   const top = style.position.startsWith('top');
@@ -219,8 +220,10 @@ function paintBug() {
   sit.style.setProperty('--sit-ink', readable(sitColor));
   byId('center')?.classList.toggle('nosit', !situation);
   setText('period', game.period);
-  byId('aux').hidden = !game.showAux;
-  byId('center')?.classList.toggle('noaux', !game.showAux);
+  // auxOff: taken off the bug by hand; scoreboard readings don't bring it back.
+  const auxOn = game.showAux && !game.auxOff;
+  byId('aux').hidden = !auxOn;
+  byId('center')?.classList.toggle('noaux', !auxOn);
   // Football: the play clock takes the color of the team with the ball. Basketball's
   // possession arrow is the alternating-possession arrow, not who has the ball,
   // so the shot clock uses one color set in the Style tab.
@@ -600,6 +603,13 @@ function paintFull() {
   if (!show) { element.hidden = true; fullKey = ''; return; }
   const keyNow = JSON.stringify([full, live.teams.map(t => [t.name, t.short, t.rank, t.record, t.color, t.accent, t.logo.length, t.logoBacking]),
     live.style.dark, live.style.accent, live.style.brandLogo?.length]);
+  // The final score follows the scorebug while it's up (a correction shows at once).
+  if (full.kind === 'final' && !element.hidden) {
+    element.querySelectorAll('.fnScore').forEach((node, i) => {
+      const value = String(live.games[live.sport]?.score?.[i] ?? 0);
+      if (node.textContent !== value) { node.textContent = value; node.classList.toggle('wide', value.length > 2); }
+    });
+  }
   if (keyNow === fullKey && !element.hidden) return;
   fullKey = keyNow;
   // Under a wipe it appears at once (the wipe hides the change); otherwise it fades in.

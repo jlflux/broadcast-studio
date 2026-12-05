@@ -14,7 +14,7 @@ import {TEXT_FIELDS, createScoreSightIn, createTextOut, defaultTextSettings} fro
 import {coverAt, fullUp, newTransition} from './transitions.js';
 import {LOWER_KINDS} from './full-layer.js';
 import {linkRosters, playsSport, rosterFor, savedTeamFor, sortTeams, teamLabel, teamTag} from './teams.js';
-import {CLOCK_LABEL, FULL_KINDS, LINEUP_MAX, autoKicker, defaultFullDrafts, keysFull, leadersFull, lineupFull, matchupFull, statsFull, upNextFull} from './fullscreens.js';
+import {CLOCK_LABEL, FULL_KINDS, LINEUP_MAX, autoKicker, defaultFullDrafts, finalFull, keysFull, leadersFull, lineupFull, matchupFull, statsFull, upNextFull} from './fullscreens.js';
 import {GENERAL_EVENTS, INPUT_EVENTS, ObsLink} from './obs.js';
 import {createSender} from './obs-bridge.js';
 import {cleanBreaks, createBreaks, findMedia, timeLeft} from './commercials.js';
@@ -148,7 +148,7 @@ const PERIODS = {
   football: ['1st', '2nd', 'HALF', '3rd', '4th', 'OT', '2OT', '3OT', '4OT', 'FINAL'],
   basketball: ['1st', '2nd', 'HALF', '3rd', '4th', 'OT', '2OT', '3OT', 'FINAL'],
 };
-const STATUSES = {football: ['TIMEOUT', 'REVIEW', 'FLAG'], basketball: ['TIMEOUT', 'REVIEW']};
+const STATUSES = {football: ['TIMEOUT', 'HALFTIME', 'FLAG'], basketball: ['TIMEOUT', 'HALFTIME']};
 const QUICK_BANNERS = {
   football: ['TOUCHDOWN {TEAM}', 'FIELD GOAL {TEAM}', 'SAFETY', 'INTERCEPTION', 'FUMBLE', 'FIRST DOWN', '2-PT GOOD', 'TIMEOUT {TEAM}'],
   basketball: ['3-POINTER', 'AND ONE', 'BUZZER BEATER', 'TIMEOUT {TEAM}', '{TEAM} IN THE BONUS', 'TECHNICAL FOUL'],
@@ -247,6 +247,7 @@ function resetAux(kind) {
       g.aux = running(g.game, now) ? {ms, end: now + ms} : {ms, end: 0};
     }
     g.showAux = true;
+    g.auxOff = false;
   });
 }
 
@@ -272,6 +273,7 @@ function nextPeriod() {
       g.fouls = [0, 0];
       g.aux = {ms: d.settings.basketball.shotClock * 1000, end: 0};
     }
+    g.auxOff = false;
   });
 }
 
@@ -396,7 +398,7 @@ function renderLive() {
     }
   });
   byId('showClock').checked = g.showClock;
-  byId('showAux').checked = g.showAux;
+  byId('showAux').checked = g.showAux && !g.auxOff;
   setText('periodLength', `${s.minutes}:00 periods`);
   buttons(byId('periodButtons'), PERIODS[d.sport].map(p => [p, p]), g.period, v => changeGame(game => { game.period = v; }));
   if (d.sport === 'football') buttons(byId('possessionButtons'), [[0, d.teams[0].name], [-1, 'None'], [1, d.teams[1].name]], g.possession, v => changeGame(game => { game.possession = Number(v); }));
@@ -485,7 +487,10 @@ byId('auxSet').onsubmit = event => {
 };
 $$('[data-nudge]').forEach(button => { button.onclick = () => nudgeClock(button.dataset.nudge, Number(button.dataset.by)); });
 byId('showClock').onchange = event => changeGame(g => { g.showClock = event.target.checked; });
-byId('showAux').onchange = event => changeGame(g => { g.showAux = event.target.checked; });
+byId('showAux').onchange = event => setAuxOnBug(event.target.checked);
+// Off the bug by hand stays off even while ScoreSight keeps sending readings;
+// the next period or a shot/play clock reset puts it back.
+function setAuxOnBug(on) { changeGame(g => { g.showAux = on; g.auxOff = !on; }); }
 byId('linkAux').checked = local.get('linkAux', true);
 byId('linkAux').onchange = event => local.set('linkAux', event.target.checked);
 byId('nextPeriod').onclick = nextPeriod;
@@ -1047,6 +1052,7 @@ function fsBuild() {
       const full = upNextFull(draft, teams, entry?.sport || L().sport, serverNow(), {title: tag || entry?.title || '', startTime: entry?.time || ''});
       return fsLower() ? {...full, mode: 'lower'} : full;
     }
+    case 'final': return finalFull(draft, L());
     default: return fsBuildKind(draft, ctx);
   }
 }
@@ -1113,8 +1119,8 @@ function renderFullTab(force = false) {
   setField('fsTitle', draft.title);
   setField('fsSub', draft.subtitle);
   byId('fsKicker').placeholder = {upnext: 'Coming up next', matchup: 'Tonight', lineup: teams[fsLineupSide()].name, keys: draft.side >= 0 ? teams[draft.side].name : 'Optional',
-    stats: autoKicker(period) || 'Halftime', leaders: autoKicker(period) || 'Halftime'}[fsKind];
-  byId('fsTitle').placeholder = {matchup: 'Region 5 · Week 9', lineup: 'Starting Lineup', keys: 'Keys to the Game', stats: 'Team Stats', leaders: 'Game Leaders', upnext: ''}[fsKind];
+    stats: autoKicker(period) || 'Halftime', leaders: autoKicker(period) || 'Halftime', final: autoKicker(period) || 'Final'}[fsKind];
+  byId('fsTitle').placeholder = {matchup: 'Region 5 · Week 9', lineup: 'Starting Lineup', keys: 'Keys to the Game', stats: 'Team Stats', leaders: 'Game Leaders', upnext: '', final: 'Optional'}[fsKind];
 
   if (fsKind === 'upnext') {
     const lineup = gamesDoc.ready ? GL().lineup : [];
@@ -2456,6 +2462,18 @@ byId('breakCheck').onclick = async () => {
   toast(missing ? `${missing} commercial${missing === 1 ? '' : 's'} need attention.` : 'Every commercial has a scene and a video.', missing ? 'error' : undefined);
 };
 
+// ── Final score from the Simple view ──────────────────────────────────────
+// Wipes in when "Wipe in and out" is on in Setup → Full-screens, like Take.
+async function takeFinal() {
+  const full = finalFull(fsDrafts.final, L());
+  const wipe = byId('fsWipe').checked;
+  await change(d => {
+    const t = wipe ? newTransition(d.style, serverNow(), -1, uid()) : null;
+    d.full = {...full, id: uid(), showAt: t ? coverAt(t) : serverNow(), hideAt: 0};
+    if (t) d.transition = t;
+  }, `${full.kicker} score is up`);
+}
+
 // ── Starting lineups from the Simple view ──────────────────────────────────
 // Uses the starters picked on Setup → Full-screens → Lineup for each team.
 function lineupPicks(side) {
@@ -2549,7 +2567,7 @@ function buildSimple(d) {
       ${team(0)}
       <div class="sMid">
         <div class="sClock sGameClock"><span class="label">Game</span><div class="readWrap"><output class="readout sEdit" id="sGame" data-edit="game" title="Tap to type the time"></output>${nudge('game')}</div><button type="button" class="big primary" data-s="gameGo" id="sGameGo">Start</button></div>
-        <div class="sClock sAuxClock"><span class="label">${hoops ? 'Shot' : 'Play'}</span><div class="readWrap"><output class="readout sEdit" id="sAux" data-edit="aux" title="Tap to type seconds"></output>${nudge('aux')}</div><div class="sAuxBtns">${auxButtons}</div></div>
+        <div class="sClock sAuxClock"><div class="sAuxHead"><span class="label">${hoops ? 'Shot' : 'Play'}</span><label class="sOnBug" title="Show the ${hoops ? 'shot' : 'play'} clock on the scorebug. Off stays off even while ScoreSight sends readings; the next period or a reset turns it back on."><input type="checkbox" id="sAuxOn" data-s="auxOn"> On bug</label></div><div class="readWrap"><output class="readout sEdit" id="sAux" data-edit="aux" title="Tap to type seconds"></output>${nudge('aux')}</div><div class="sAuxBtns">${auxButtons}</div></div>
         ${hoops ? '<div class="sPossRow"><span class="label">Poss.</span><div class="segmented" id="sPoss" role="group" aria-label="Possession"></div></div>' : ''}
         ${football}
         <div class="sStatus"><span class="label">Status</span><div class="row" id="sStatus"></div></div>
@@ -2557,8 +2575,8 @@ function buildSimple(d) {
       ${team(1)}
     </div>
     <div class="sBreak">
-      <span class="label">Lineup</span>
-      <div class="row sLineups"><button type="button" data-s="lineup" data-team="0" id="sLineup0"></button><button type="button" data-s="lineup" data-team="1" id="sLineup1"></button><button type="button" class="ghost" data-s="fullClear" id="sFullClear">Clear</button></div>
+      <span class="label">Graphics</span>
+      <div class="row sLineups"><button type="button" data-s="lineup" data-team="0" id="sLineup0"></button><button type="button" data-s="lineup" data-team="1" id="sLineup1"></button><button type="button" data-s="final" id="sFinal" title="The final score, big, over the game video">Final score</button><button type="button" class="ghost" data-s="fullClear" id="sFullClear">Clear</button></div>
       <span class="label sBreakLabel">Break</span>
       <div class="sAds" id="sAds"></div>
     </div>
@@ -2598,6 +2616,8 @@ function renderSimple() {
   const short = i => d.teams[i].short || d.teams[i].name;
   if (hoops) buttons(byId('sPoss'), [[0, '◀ ' + short(0)], [-1, 'Off'], [1, short(1) + ' ▶']], g.arrow, v => changeGame(game => { game.arrow = Number(v); }));
   else [0, 1].forEach(i => byId('sBall' + i).setAttribute('aria-pressed', String(g.possession === i)));
+  byId('sAuxOn').checked = g.showAux && !g.auxOff;
+  byId('sAux').closest('.sClock').classList.toggle('offBug', !(g.showAux && !g.auxOff));
   if (!hoops) {
     $$('#sDowns [data-down]').forEach(b => b.setAttribute('aria-pressed', String(Number(b.dataset.down) === g.down)));
     setText('sDist', g.distance);
@@ -2661,6 +2681,7 @@ function tickSimple() {
   const full = L().full;
   const fullOn = fullUp(full, now);
   [0, 1].forEach(i => byId('sLineup' + i)?.setAttribute('aria-pressed', String(Boolean(fullOn && full.kind === 'lineup' && full.mode === 'lower' && full.side === i))));
+  byId('sFinal')?.setAttribute('aria-pressed', String(Boolean((fullOn || (full && now < full.showAt)) && full.kind === 'final')));
   if (byId('sFullClear')) byId('sFullClear').disabled = !(full && (fullOn || now < full.showAt));
   const banner = L().banner;
   const up = banner && (!banner.until || now < banner.until);
@@ -2715,6 +2736,7 @@ function simpleClick(event) {
     gameGo: () => toggleClock('game'),
     auxGo: () => toggleClock('aux'),
     auxReset: () => resetAux(b.dataset.kind),
+    auxOn: () => setAuxOnBug(b.checked),
     nudge: () => nudgeClock(b.dataset.key, Number(b.dataset.by)),
     nextPeriod,
     points: () => addPoints(i, Number(b.dataset.by)),
@@ -2724,6 +2746,7 @@ function simpleClick(event) {
     bannerClear: clearBanner,
     lineup: () => takeLineupLower(i).catch(fail),
     fullClear: fsClear,
+    final: () => takeFinal().catch(fail),
     ad: () => playBreak(Number(b.dataset.k)),
     adBack: endBreak,
     adSetup: () => { setSimple(false); setTab('style'); byId('breaksCard').scrollIntoView({block: 'start'}); },

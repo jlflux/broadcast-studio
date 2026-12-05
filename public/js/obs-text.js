@@ -42,7 +42,7 @@ export function textValues(live, now, settings) {
     homeRecord: t[home].record || '', awayRecord: t[away].record || '',
     clock: g.showClock === false ? '' : clockText(remaining(g.game, now), basketball),
     period: g.period,
-    aux: g.showAux ? String(Math.ceil(remaining(g.aux, now) / 1000)) : '',
+    aux: g.showAux && !g.auxOff ? String(Math.ceil(remaining(g.aux, now) / 1000)) : '',
     homeFouls: basketball ? String(g.fouls?.[home] ?? 0) : '', awayFouls: basketball ? String(g.fouls?.[away] ?? 0) : '',
     // A team is in the bonus when the other team has reached the foul limit.
     homeBonus: basketball && (g.fouls?.[away] ?? 0) >= bonusAt ? 'BONUS' : '',
