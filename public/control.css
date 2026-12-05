@@ -398,3 +398,13 @@ body.simpleView{font-size:13px}
 .sLand .sBreakLabel{margin-left:6px}
 .breakRow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) minmax(0,1fr) auto auto;gap:6px;align-items:center}
 .breakFound{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* Shot / play clock "On bug" switch in the Simple view. */
+.sAuxHead{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.sOnBug{display:flex;align-items:center;gap:4px;font-size:11px;font-weight:700;color:var(--sub);text-transform:uppercase;letter-spacing:.05em;cursor:pointer;white-space:nowrap}
+.sOnBug input{width:15px;height:15px;margin:0;accent-color:var(--amber)}
+.sClock.offBug .readout{opacity:.35;text-decoration:line-through;text-decoration-thickness:3px}
+.sLand .sAuxHead{flex-direction:column;align-items:flex-start;gap:2px}
+.sLand .sClock{grid-template-columns:auto minmax(0,1fr) auto}
+.sLand .sOnBug{font-size:9.5px}
+.simple:not(.sLand) .sLineups{flex-wrap:wrap}
