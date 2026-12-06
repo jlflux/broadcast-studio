@@ -160,3 +160,29 @@ test('up next carries the next game\'s teams and a countdown', async () => {
   delete live.full.teams;
   assert.ok(!validLive(live));
 });
+
+test('final score: label from the period, score from the scorebug, passes validation', async () => {
+  const {finalFull} = await import('../public/js/fullscreens.js');
+  const live = defaultLive();
+  live.sport = 'basketball';
+  const g = live.games.basketball;
+  g.score = [57, 56];
+  g.period = 'FINAL';
+  let full = finalFull({kicker: '', title: '', subtitle: ''}, live);
+  assert.equal(full.kind, 'final');
+  assert.equal(full.kicker, 'Final');
+  assert.deepEqual(full.score, [57, 56]);
+  g.period = 'HALF';
+  assert.equal(finalFull({kicker: ''}, live).kicker, 'Halftime');
+  assert.equal(finalFull({kicker: 'Final/OT'}, live).kicker, 'Final/OT');
+  live.full = {...full, id: 'f1', showAt: 1, hideAt: 0};
+  assert.ok(validLive(live));
+});
+
+test('a shot clock taken off the bug by hand is allowed in the live doc', () => {
+  const live = defaultLive();
+  live.games.basketball.auxOff = true;
+  assert.ok(validLive(live));
+  live.games.basketball.auxOff = 'yes';
+  assert.ok(!validLive(live));
+});

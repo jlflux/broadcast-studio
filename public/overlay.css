@@ -131,12 +131,12 @@ html,body{width:100%;height:100%;margin:0;overflow:hidden;background:transparent
 .ribbon .name{overflow:hidden;text-overflow:ellipsis}
 .ribbon .rank{background:none;color:var(--panel-ink);opacity:.6;font-size:20px;padding:0;margin:0}
 .ribbon .record{font-size:18px;margin:0;opacity:.6}
-.ribbon .sub{display:flex;align-items:center;gap:12px;height:16px}
+.ribbon .sub{display:flex;align-items:center;gap:12px;height:21px}
 .ribbon .right .sub{flex-direction:row-reverse}
 .ribbon .ticks{width:96px;gap:4px}
 .ribbon .tick{height:6px;border-radius:2px;opacity:.22}
 .ribbon .tick.ready{opacity:.9}
-.ribbon .fouls{font-size:16px;letter-spacing:.06em;font-weight:700;opacity:.85}
+.ribbon .fouls{font-size:21px;letter-spacing:.05em;font-weight:800;opacity:1}
 .ribbon .bonus{font-size:13px;padding:0 5px}
 .ribbon .mark{grid-area:mark;display:grid;place-items:center;padding:8px;background:linear-gradient(180deg,var(--team),var(--team-dark));color:var(--team-ink)}
 .ribbon .mark img{max-height:62px}
@@ -256,7 +256,7 @@ html,body{width:100%;height:100%;margin:0;overflow:hidden;background:transparent
 .prime .center:not(.nosit){gap:3px}
 .prime .center:not(.nosit) .clock{font-size:36px}
 
-/* Status tab (TIMEOUT / REVIEW / FLAG): slides out from behind the clock box. */
+/* Status tab (TIMEOUT / HALFTIME / FLAG): slides out from behind the clock box. */
 #bugWrap{position:relative;transition:padding .3s ease}
 #bugWrap.popped{padding-top:40px}
 #bugWrap.popped.top{padding-top:0;padding-bottom:40px}

@@ -5,7 +5,7 @@
 import {boxScore, compareRows, lineScore} from './stats-engine.js';
 import {CLASSES, gameKicker} from './stat-graphics.js';
 
-export const FULL_KINDS = [['matchup', 'Matchup'], ['lineup', 'Lineup'], ['keys', 'Keys to the game'], ['stats', 'Score & stats'], ['leaders', 'Leaders'], ['upnext', 'Up next']];
+export const FULL_KINDS = [['matchup', 'Matchup'], ['lineup', 'Lineup'], ['keys', 'Keys to the game'], ['stats', 'Score & stats'], ['leaders', 'Leaders'], ['upnext', 'Up next'], ['final', 'Final score']];
 export const LINEUP_MAX = {basketball: 5, football: 12};
 const cut = (text, max) => String(text ?? '').trim().slice(0, max);
 
@@ -17,6 +17,7 @@ export function defaultFullDrafts() {
     stats: {kicker: '', title: 'Team Stats', subtitle: '', showLine: true},
     leaders: {kicker: '', title: 'Game Leaders', subtitle: ''},
     upnext: {kicker: '', title: '', subtitle: '', game: '', clock: 'start', startTime: '', clockLabel: ''},
+    final: {kicker: '', title: '', subtitle: ''},
   };
 }
 
@@ -66,6 +67,15 @@ export function upNextFull(draft, teams, sport = 'basketball', now = Date.now(),
   const filled = {...draft, kicker: draft.kicker || 'Coming up next', title: draft.title || defaults.title || '',
     startTime: draft.startTime || defaults.startTime || ''};
   return base('upnext', {...filled, side: -1}, {...clockExtra(filled, sport, now), teams: teams.map(t => ({...t}))});
+}
+
+// The score, big, over the game video: both teams with logo, ranking and
+// record, the score in each team's color, and "Final" (or "Halftime", from the
+// period) in the middle. The score follows the scorebug while it's up.
+export function finalFull(draft, live) {
+  const game = live.games[live.sport];
+  const label = cut(draft.kicker, 30) || autoKicker(game.period) || 'Final';
+  return base('final', {...draft, side: -1, kicker: label}, {score: game.score.slice(0, 2).map(n => Math.min(299, Math.max(0, Math.round(Number(n) || 0))))});
 }
 
 export function keysFull(draft) {
