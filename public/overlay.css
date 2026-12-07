@@ -228,9 +228,9 @@ html,body{width:100%;height:100%;margin:0;overflow:hidden;background:transparent
 .prime .name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .prime .rank{background:none;color:#fff;opacity:.6;font-size:20px;padding:0;margin:0}
 .prime .record{order:-1;flex-basis:100%;margin:0 0 3px;font-size:16px;font-weight:700;letter-spacing:.06em;opacity:.7}
-.prime .sub{display:flex;align-items:center;gap:10px;min-height:16px}
+.prime .sub{display:flex;align-items:center;gap:8px;min-height:16px;max-width:100%}
 .prime .right .sub{flex-direction:row-reverse}
-.prime .ticks{width:110px;gap:4px;color:#fff}
+.prime .ticks{width:96px;flex:none;gap:4px;color:#fff}
 .prime .tick{height:5px;border-radius:3px;opacity:.22}
 .prime .tick.ready{opacity:1;background:var(--studio)}
 .prime .fouls{font-size:15px;letter-spacing:.06em;opacity:.85}
@@ -447,7 +447,7 @@ html,body{width:100%;height:100%;margin:0;overflow:hidden;background:transparent
 .rail .right .record{margin:0 6px 0 0}
 .rail .sub{display:flex;align-items:center;gap:8px;height:12px}
 .rail .right .sub{flex-direction:row-reverse}
-.rail .ticks{width:72px;gap:3px}
+.rail .ticks{width:72px;flex:none;gap:3px}
 .rail .tick{height:4px;border-radius:2px;opacity:.25;background:#fff}
 .rail .tick.ready{opacity:1}
 .rail .fouls{font-size:13px;letter-spacing:.06em;opacity:.8;gap:5px}
