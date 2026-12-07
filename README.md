@@ -75,6 +75,21 @@ Every open page (control panel, stat keeper, OBS overlay, previews, fan page) po
 
 If the free plan's monthly allowance is ever used up, Neon suspends the database until the next billing period; upgrading to the pay-as-you-go plan lifts that immediately.
 
+## Run it on Hostinger (or any host with Node and MySQL)
+
+A flat monthly plan with no usage billing. Hostinger's Business web hosting and every Cloud plan run Node apps.
+
+1. **Database.** In Hostinger, open Databases → Management and create a MySQL database. Note the database name, user and password (they look like `u123456789_studio`).
+2. **App.** Websites → Add website → Web App (Node.js). Connect this GitHub repository, branch `main`. Framework preset **Other**, Node **22.x**, package manager **npm**, no build command, entry file **`server.js`**.
+3. **Environment variables** (during setup, or later from the app's sidebar, then restart):
+   - `SCOREBUG_ADMIN_PASSWORD`: 20 or more characters; it's the control-panel login.
+   - `DB_HOST` = `127.0.0.1`, `DB_PORT` = `3306`, `DB_USER`, `DB_PASSWORD`, `DB_NAME` from step 1.
+4. **Domain.** Point a subdomain at the app (for example `studio.yourdomain.com`). Hostinger adds the SSL certificate.
+5. **Move your data in.** In the version you've been using, Tools → Backup & restore → Save backup file. Sign in to the new address, Tools → Backup & restore, pick that file, Restore.
+6. **OBS.** Copy the new overlay links from Setup → Style → OBS connection into your browser sources, and the control panel address into your custom dock.
+
+It creates its own table on first start. Pushing to `main` redeploys it. Everything lives in MySQL, because Hostinger replaces the app's files on every deployment. Runtime logs are in the app's sidebar on Hostinger.
+
 ## Launch on Vercel
 
 1. Create a GitHub repo from this folder and import it into Vercel (root directory, **Other** framework preset).

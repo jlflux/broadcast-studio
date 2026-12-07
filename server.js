@@ -1,22 +1,37 @@
-// Local mode: runs the whole studio on one laptop with no internet or database.
+// The studio as one Node server. Two ways to run it:
+//
+// Laptop (no internet or database):
 //   SCOREBUG_ADMIN_PASSWORD=... npm run local
-// Data is saved in ./data. Set HOST=0.0.0.0 to let tablets on the same network
-// reach the control panel and stat keeper (anyone on that network who knows
-// the password can then change the game).
+//   Data is saved in ./data. Set HOST=0.0.0.0 to let tablets on the same
+//   network reach the control panel and stat keeper (anyone on that network
+//   who knows the password can then change the game).
+//
+// A web host with MySQL (Hostinger Business/Cloud and the like): set
+//   SCOREBUG_ADMIN_PASSWORD, and either DB_HOST, DB_USER, DB_PASSWORD, DB_NAME
+//   (DB_PORT optional) or DATABASE_URL=mysql://user:pass@host:3306/name.
+//   It listens on PORT on every interface, and keeps everything in MySQL.
 import http from 'node:http';
 import {readFile} from 'node:fs/promises';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {handler} from './lib/api.js';
-import {fileStore, sqlStore} from './lib/store.js';
+import {fileStore, mysqlStore, sqlStore} from './lib/store.js';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const publicDir = path.join(root, 'public');
 const port = Number(process.env.PORT || 3000);
-const host = process.env.HOST || '127.0.0.1';
+const mysqlUrl = /^mysql:\/\//.test(process.env.DATABASE_URL || '') ? process.env.DATABASE_URL : '';
+const hosted = Boolean(mysqlUrl || process.env.DB_HOST);
+// On a web host the platform's proxy forwards to PORT, so listen everywhere.
+const host = process.env.HOST || (hosted ? '0.0.0.0' : '127.0.0.1');
 
 let store;
-if (process.env.LOCAL_PG_URL) {
+if (hosted) {
+  store = await mysqlStore(mysqlUrl || {
+    host: process.env.DB_HOST, port: Number(process.env.DB_PORT || 3306),
+    user: process.env.DB_USER, password: process.env.DB_PASSWORD, database: process.env.DB_NAME,
+  });
+} else if (process.env.LOCAL_PG_URL) {
   const {default: pg} = await import('pg');
   const pool = new pg.Pool({connectionString: process.env.LOCAL_PG_URL});
   store = sqlStore((text, params) => pool.query(text, params).then(result => result.rows));
@@ -42,7 +57,11 @@ async function body(request) {
 
 http.createServer(async (request, response) => {
   try {
-    const url = new URL(request.url, `http://${request.headers.host}`);
+    // Behind a web host's proxy the browser talks https to the proxy and the
+    // proxy talks http to us; X-Forwarded-Proto says which one the browser used,
+    // so saves pass the same-site check and the login cookie is marked Secure.
+    const proto = hosted && /^https\b/i.test(String(request.headers['x-forwarded-proto'] || '')) ? 'https' : 'http';
+    const url = new URL(request.url, `${proto}://${request.headers.host}`);
     const api = url.pathname.match(/^\/api\/(doc|overlay|session|feed|fans|img)(?:\/[A-Za-z0-9_-]+)?$/);
     if (api) {
       const result = await routes[api[1]].fetch(new Request(url, {

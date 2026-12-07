@@ -2,11 +2,21 @@
   "name": "broadcast-studio",
   "private": true,
   "type": "module",
-  "engines": { "node": "22.x" },
+  "engines": {
+    "node": "22.x"
+  },
   "scripts": {
     "local": "node server.js",
-    "test": "node --test test/*.test.js"
+    "test": "node --test test/*.test.js",
+    "start": "node server.js"
   },
-  "dependencies": { "@neondatabase/serverless": "^1.0.2" },
-  "devDependencies": { "@fontsource/barlow-condensed": "^5.3.0", "pg": "^8.16.0" }
+  "dependencies": {
+    "@neondatabase/serverless": "^1.0.2",
+    "mysql2": "^3.26.1"
+  },
+  "devDependencies": {
+    "@fontsource/barlow-condensed": "^5.3.0",
+    "pg": "^8.16.0"
+  },
+  "main": "server.js"
 }
