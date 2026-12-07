@@ -221,7 +221,7 @@ export class Doc {
       const headers = !force && this.packet ? {'X-Doc-Version': `${this.packet.session}/${this.packet.revision}`} : {};
       const response = await fetch('/api/doc?key=' + encodeURIComponent(this.key), {headers, cache: 'no-store', signal: AbortSignal.timeout(5000)});
       if (response.status === 401) { this.onUnauthorized(); return; }
-      if (!response.ok) throw new Error('Disconnected');
+      if (!response.ok) throw new Error((await response.json().catch(() => null))?.error || 'Disconnected');
       if (response.status !== 204) this.accept(await response.json(), start);
       this.failures = 0;
       this.error = '';
