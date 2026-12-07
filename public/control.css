@@ -408,3 +408,52 @@ body.simpleView{font-size:13px}
 .sLand .sClock{grid-template-columns:auto minmax(0,1fr) auto}
 .sLand .sOnBug{font-size:9.5px}
 .simple:not(.sLand) .sLineups{flex-wrap:wrap}
+
+/* ── Live desk: one screen with score buttons ────────────────────────────────
+   Game controls | program + graphics | the picked graphic's settings. */
+.liveDesk{display:none}
+body.desk main{width:calc(100% - 24px);max-width:none}
+body.desk #tab-live>:not(.liveDesk){display:none!important}
+body.desk #previewToggle{display:none}
+body.desk .workspace{grid-template-columns:minmax(0,1fr);padding-bottom:0}
+body.desk .liveDesk{display:grid;grid-template-columns:minmax(380px,440px) minmax(0,1fr) minmax(400px,520px);gap:12px;height:calc(100vh - var(--deskTop,200px) - 12px);min-height:560px}
+.deskCol{min-width:0;min-height:0;overflow:auto;scrollbar-width:thin}
+.deskGame{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 10px}
+body.desk #simple.inDesk{display:grid!important;padding:2px 0 4px}
+#simple.inDesk #sBug,#simple.inDesk #sObs,#simple.inDesk #sSetup,#simple.inDesk .sBreak,#simple.inDesk .sBanners{display:none!important}
+#simple.inDesk .sHead .sPeriodRow{order:0}
+.sDeskOnly{display:none!important}
+#simple.inDesk .sDeskOnly{display:flex!important}
+.sClockMore{grid-column:1/-1;align-items:center;gap:10px;flex-wrap:wrap}
+.sClockMore .check{font-size:12.5px;margin:0}
+#simple.inDesk .sClock .readout{font-size:42px}
+.deskMid{display:grid;grid-template-rows:auto 1fr;gap:12px;align-content:start}
+.deskMid .monitor{margin:0}
+.deskMid .monitor #previewClose{display:none}
+.deskMid .monitorFrame{width:min(100%,calc((100vh - var(--deskTop,200px) - 345px) * 1.7778));margin:0 auto}
+.deskMid .monitor{padding:10px 14px 8px}
+.deskMid .monitor>header{margin-bottom:8px}
+.deskMid .monitor>.between{margin-top:6px!important}
+body.desk .top{padding-inline:12px}
+.deskSide #fsKind{display:none}
+.deskGfx{margin:0}
+.gfxGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(122px,1fr));gap:7px}
+.gfxCard{display:grid;gap:2px;justify-items:start;align-content:center;text-align:left;min-height:54px;padding:6px 10px;border-radius:9px}
+.gfxCard b{font:800 15px/1.1 "Barlow Condensed",Arial Narrow,sans-serif;text-transform:uppercase;letter-spacing:.03em}
+.gfxCard small{font-size:9.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--sub)}
+.gfxCard.picked{border-color:var(--amber);box-shadow:inset 0 0 0 1px var(--amber);background:#2a2412}
+.gfxCard.onAir{border-color:#b3261e}
+.gfxCard.onAir small{color:#ff8a80}
+.gfxCard.picked.onAir{box-shadow:inset 0 0 0 1px #d83a42}
+.deskSideHead{display:flex;align-items:baseline;gap:10px;padding:2px 2px 8px}
+.deskSideHead h2{margin:0;font:800 20px/1 "Barlow Condensed",sans-serif;text-transform:uppercase;letter-spacing:.04em}
+.deskSide .card{margin-bottom:10px}
+.deskSide .grid2,.deskSide .grid3{grid-template-columns:minmax(0,1fr)}
+@media(max-width:1280px){body.desk .liveDesk{grid-template-columns:minmax(340px,380px) minmax(0,1fr) minmax(340px,400px)}}
+@media(max-width:1060px){body.desk .liveDesk{grid-template-columns:minmax(0,1fr);height:auto}.deskCol{overflow:visible}}
+.deskGfx{padding:10px 14px 12px}
+.deskGfx>header{margin-bottom:8px}
+#simple.inDesk .sScore{font-size:58px}
+#simple.inDesk .sPts button{min-height:46px;font-size:19px}
+#simple.inDesk .sPick button{min-height:32px!important}
+#simple.inDesk .sTeam{gap:7px;padding:6px 8px 10px}
