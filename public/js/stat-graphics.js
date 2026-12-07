@@ -21,6 +21,7 @@ const cut = (text, max) => String(text).slice(0, max);
 // stat keeper does the same); FINAL means whatever period the last play was in.
 export function statPeriod(period, events = []) {
   if (period === 'HALF') return '2nd';
+  if (period === 'PREGAME') return '1st';
   if (!period || period === 'FINAL') return events.at(-1)?.period || '4th';
   return period;
 }
@@ -37,6 +38,7 @@ const inPeriod = period => (period === 'OT' ? 'in overtime' : `in the ${periodNa
 export function gameKicker(period) {
   if (period === 'HALF') return 'Halftime';
   if (period === 'FINAL') return 'Final';
+  if (period === 'PREGAME') return 'Pregame';
   return period ? periodName(period) : '';
 }
 

@@ -663,7 +663,7 @@ function liveForTicker() {
     id: 'live', league: tickerDoc.liveLabel || 'THIS GAME', state: final ? 'post' : 'in', final, typed: true, start: null,
     teams: teams.map((t, i) => ({name: t.name, score: String(game.score[i]), logo: t.logo, color: t.color, rank: t.rank || null,
       record: t.record, keys: [t.name.toLowerCase()], winner: final && game.score[i] > game.score[1 - i]})),
-    detail: final ? 'FINAL' : running(game.game, now()) ? game.period : `${game.period} ${clockText(ms, sport === 'basketball')}`,
+    detail: final ? 'FINAL' : game.period === 'PREGAME' ? 'PREGAME' : running(game.game, now()) ? game.period : `${game.period} ${clockText(ms, sport === 'basketball')}`,
   };
 }
 

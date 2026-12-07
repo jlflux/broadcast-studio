@@ -25,7 +25,7 @@ export function createStatEntry({statsDoc, liveDoc, els, fallbackPeriod = () => 
   function stamp() {
     if (linked()) {
       const g = L().games[S().sport];
-      return {period: g.period === 'HALF' ? '2nd' : g.period, clock: remaining(g.game, serverNow())};
+      return {period: g.period === 'HALF' ? '2nd' : g.period === 'PREGAME' ? '1st' : g.period, clock: remaining(g.game, serverNow())};
     }
     return {period: fallbackPeriod(), clock: null};
   }
