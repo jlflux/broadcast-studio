@@ -1341,14 +1341,25 @@ byId('backupRestore').onclick = async () => {
 };
 
 // ── Transitions & OBS ───────────────────────────────────────────────────────
+// More than one window can be open on this computer (say the Simple view in an
+// OBS dock and the full panel in a second, bigger dock). They share the game,
+// but only one of them reads ScoreSight and fills the OBS text sources: the
+// first one opened. If it closes, the next one takes over.
+var obsLead = !navigator.locks;
+if (navigator.locks) {
+  navigator.locks.request('broadcast-studio-obs-lead', () => new Promise(() => {
+    obsLead = true;
+    if (obs.state === 'on') { textOut.reset(); scoreSightIn?.prime().catch(() => {}); }
+  })).catch(() => { obsLead = true; });
+}
 let wipeSide = local.get('wipeSide', -1);
 // In OBS mode the dock also sends the scorebug to the graphics through OBS.
 const obs = new ObsLink(() => {
   renderObs();
   if (obs.state !== 'on') breaks?.reset();
   if (breaksReady) { renderBreaksCard(); renderBreakRow(); }
-  if (obs.state === 'on') { obsSender?.reset(); publishObs(); textOut.reset(); textOut.update(liveDoc.doc, serverNow()); scoreSightIn?.prime().catch(() => {}); }
-}, LOCAL ? {events: (1 << 2) | GENERAL_EVENTS | INPUT_EVENTS, onEvent: (type, data) => { obsSender?.hear(type, data); scoreSightIn?.hear(type, data); }} : {});
+  if (obs.state === 'on') { obsSender?.reset(); publishObs(); if (obsLead) { textOut.reset(); textOut.update(liveDoc.doc, serverNow()); scoreSightIn?.prime().catch(() => {}); } }
+}, LOCAL ? {events: (1 << 2) | GENERAL_EVENTS | INPUT_EVENTS, onEvent: (type, data) => { obsSender?.hear(type, data); if (obsLead) scoreSightIn?.hear(type, data); }} : {});
 
 // OBS text sources: fill them from the scorebug (Canva scoreboard), and in
 // OBS mode read ScoreSight's text sources into the scoreboard feed.
@@ -1358,7 +1369,7 @@ let textSettings = (() => {
   return {...base, ...saved, names: {...base.names, ...(saved.names || {})}};
 })();
 const textOut = createTextOut(obs, () => textSettings);
-setInterval(() => { if (liveDoc.ready) textOut.update(liveDoc.doc, serverNow()); }, 250);
+setInterval(() => { if (liveDoc.ready && obsLead) textOut.update(liveDoc.doc, serverNow()); }, 250);
 function saveTextSettings() { local.set('textOut', textSettings); textOut.reset(); renderTextOut(); }
 function renderTextOut() {
   byId('textOutOn').checked = textSettings.enabled;
@@ -2067,7 +2078,8 @@ function renderObsLinks() {
       ['Graphics only', 'Lower thirds', overlayUrl('', 'graphic', target)],
       ['Ticker only', 'Score ticker', overlayUrl('', 'ticker', target)],
       ['Full-screens + wipes', 'Put it at the top of every scene (Add Existing), above the other overlay sources', overlayUrl('', 'full,wipe', target)],
-      ['Control panel dock', 'OBS → Docks → Custom Browser Docks', new URL('/control?mode=obs', location.origin).href],
+      ['Live dock (Simple view)', 'OBS → Docks → Custom Browser Docks. The small panel you run the game from', new URL('/control?mode=obs&view=simple', location.origin).href],
+      ['Setup window (full panel)', 'A second custom dock. Pull it out of the OBS window and make it as big as you like (or put it on another screen); it shares the game with the live dock', new URL('/control?mode=obs&view=full', location.origin).href],
     ];
     byId('obsLinks').replaceChildren(...localLinks.map(([name, hint, url]) => {
       const row = document.createElement('div');
@@ -2629,9 +2641,12 @@ function simpleShown() {
   return document.body.classList.contains('simpleView') || document.body.classList.contains('desk');
 }
 
+// ?view=simple or ?view=full in the address sets this window's view without
+// changing the others (an OBS dock for live and a bigger one for setup).
+const VIEW_PIN = ['simple', 'full'].includes(new URLSearchParams(location.search).get('view')) ? new URLSearchParams(location.search).get('view') : '';
 function setSimple(on) {
   document.body.classList.toggle('simpleView', on);
-  local.set('view', on ? 'simple' : 'full');
+  if (!VIEW_PIN) local.set('view', on ? 'simple' : 'full');
   if (deskReady) layoutDesk();
   if (on && liveDoc.ready) renderSimple();
 }
@@ -2974,7 +2989,7 @@ byId('signOut').onclick = signOut;
     feedKey = session.feedKey;
     fanKey = session.fanKey || '';
     if (LOCAL) document.body.classList.add('obsMode');
-    setSimple(local.get('view', LOCAL ? 'simple' : 'full') === 'simple');
+    setSimple((VIEW_PIN || local.get('view', LOCAL ? 'simple' : 'full')) === 'simple');
     renderBreaksCard(true);
     deskReady = true;
     layoutDesk();
