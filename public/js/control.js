@@ -101,6 +101,7 @@ function setTab(tab) {
   if (tab === 'builder') builder?.show();
   if (tab === 'statgfx') renderStatGraphics(true);
   if (tab === 'full') renderFullTab(true);
+  if (typeof layoutDesk === 'function' && deskReady) layoutDesk();
 }
 $$('nav.tabs [data-tab]').forEach(b => { b.onclick = () => setTab(b.dataset.tab); });
 $$('nav.groups [data-group]').forEach(b => {
@@ -114,6 +115,7 @@ function renderScoringMode() {
   document.body.classList.toggle('scoreButtons', scoringMode === 'buttons');
   document.body.classList.toggle('scoreStats', scoringMode === 'stats');
   $$('#scoringMode [data-mode]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === scoringMode)));
+  if (deskReady) layoutDesk();
 }
 byId('scoringMode').onclick = event => {
   const mode = event.target.closest('[data-mode]')?.dataset.mode;
@@ -2494,6 +2496,124 @@ async function takeLineupLower(side) {
   await change(d => { d.full = {...full, id: uid(), showAt: serverNow(), hideAt: 0}; }, `${team.short || team.name} starters are up`);
 }
 
+// ── Live desk ───────────────────────────────────────────────────────────────
+// The Live tab with score buttons is one screen: game controls on the left
+// (the same controls as the Simple view), the program and a grid of graphics
+// in the middle, and the picked graphic's settings on the right. The settings
+// are the regular editors from the Graphics and Setup pages, borrowed while
+// they're shown here and put back when you leave.
+var deskHomes = new Map();
+var deskReady = false;
+var deskPick = local.get('deskPick', 'banner');
+const sectionOf = id => byId(id)?.closest('section.card');
+const fullKindCard = (kind, title, sub) => ({
+  id: kind, title, sub,
+  nodes: () => [...byId('tab-full').children],
+  open: () => { byId(`fsKind`).querySelector(`[data-kind="${kind}"]`)?.click(); renderFullTab(true); },
+  take: () => { byId('fsTake').click(); },
+  live: (d, now) => Boolean(d.full && d.full.kind === kind && fullUp(d.full, now)),
+});
+const DESK = [
+  {id: 'banner', title: 'Banner', sub: 'Next to the scorebug', nodes: () => [sectionOf('bannerForm'), sectionOf('bnSave')],
+    take: () => byId('bannerForm').requestSubmit(), live: (d, now) => Boolean(d.banner && (!d.banner.until || now < d.banner.until))},
+  {id: 'lower', title: 'Lower third', sub: 'Player · compare · message', nodes: () => [byId('fromStats'), sectionOf('graphicType'), sectionOf('presets')],
+    take: () => sectionOf('graphicType').querySelector('form')?.requestSubmit(), live: d => Boolean(d.graphic)},
+  {id: 'statgfx', title: 'Stat graphic', sub: 'From the stat keeper', nodes: () => [...byId('tab-statgfx').children],
+    open: () => renderStatGraphics(true), take: () => { if (!byId('sgTake').disabled) byId('sgTake').click(); }, live: d => Boolean(d.graphic)},
+  fullKindCard('lineup', 'Starting lineup', 'Full screen or lower third'),
+  fullKindCard('matchup', 'Matchup', 'Both teams'),
+  fullKindCard('stats', 'Team stats', 'Score & stats'),
+  fullKindCard('leaders', 'Leaders', 'Top players'),
+  fullKindCard('upnext', 'Up next', 'Next game'),
+  fullKindCard('final', 'Final score', 'Over the game video'),
+  fullKindCard('keys', 'Keys to the game', 'Three keys'),
+  {id: 'ticker', title: 'Score ticker', sub: 'Other scores', nodes: () => [...byId('tab-ticker').children],
+    take: () => byId('tickerToggle').click(), live: () => Boolean(tickerDoc.ready && tickerDoc.doc?.visible)},
+  {id: 'wipe', title: 'Wipe & scenes', sub: 'Transition · OBS scenes', nodes: () => [byId('wipeCard')],
+    take: () => byId('wipeGo').click(), live: (d, now) => Boolean(d.transition && now < d.transition.at + 2500)},
+  {id: 'breaks', title: 'Commercials', sub: 'Play a break', nodes: () => [byId('breaksCard')], live: () => Boolean(breakState)},
+];
+
+function deskOn() {
+  return document.body.classList.contains('liveTab') && !document.body.classList.contains('simpleView') && scoringMode === 'buttons';
+}
+function undock() {
+  for (const [node, home] of deskHomes) home.replaceWith(node);
+  deskHomes.clear();
+}
+function dockPick() {
+  undock();
+  const card = DESK.find(c => c.id === deskPick) || DESK[0];
+  deskPick = card.id;
+  const host = byId('deskSide');
+  for (const node of card.nodes().filter(Boolean)) {
+    const home = document.createComment('home');
+    node.before(home);
+    deskHomes.set(node, home);
+    host.append(node);
+  }
+  setText('deskSideTitle', card.title);
+  setText('deskSideSub', card.sub);
+  card.open?.();
+  renderDeskGrid();
+}
+function layoutDesk() {
+  const on = deskOn();
+  document.body.classList.toggle('desk', on);
+  const simple = byId('simple');
+  const monitor = document.querySelector('section.monitor');
+  if (on) {
+    simple.classList.add('inDesk');
+    simple.style.zoom = '';
+    simple.style.width = '';
+    simple.style.minHeight = '';
+    simple.classList.remove('sLand');
+    if (simple.parentElement !== byId('deskGame')) byId('deskGame').append(simple);
+    if (monitor.parentElement !== byId('deskMonitor')) byId('deskMonitor').append(monitor);
+    dockPick();
+    if (liveDoc.ready) renderSimple();
+    requestAnimationFrame(sizeDesk);
+  } else {
+    undock();
+    simple.classList.remove('inDesk');
+    if (simple.parentElement !== byId('app')) byId('app').prepend(simple);
+    if (monitor.parentElement !== document.querySelector('.workspace > aside')) document.querySelector('.workspace > aside').append(monitor);
+  }
+}
+function sizeDesk() {
+  const desk = byId('liveDesk');
+  if (!document.body.classList.contains('desk')) return;
+  desk.style.setProperty('--deskTop', Math.max(0, Math.round(desk.getBoundingClientRect().top + window.scrollY)) + 'px');
+}
+window.addEventListener('resize', sizeDesk);
+function renderDeskGrid() {
+  const grid = byId('gfxGrid');
+  if (!grid || !document.body.classList.contains('desk') || !liveDoc.ready) return;
+  const d = L();
+  const now = serverNow();
+  const html = DESK.map(card => {
+    let live = false;
+    try { live = card.live ? card.live(d, now) : false; } catch {}
+    return `<button type="button" class="gfxCard${card.id === deskPick ? ' picked' : ''}${live ? ' onAir' : ''}" data-desk="${card.id}"${card.take ? ' title="Double-click to put it on air"' : ''}><b>${esc(card.title)}</b><small>${live ? '● ON AIR' : esc(card.sub)}</small></button>`;
+  }).join('');
+  if (grid.dataset.html !== html) { grid.dataset.html = html; grid.innerHTML = html; }
+}
+byId('gfxGrid').addEventListener('click', event => {
+  const b = event.target.closest('[data-desk]');
+  if (!b || b.dataset.desk === deskPick) return;
+  deskPick = b.dataset.desk;
+  local.set('deskPick', deskPick);
+  dockPick();
+});
+byId('gfxGrid').addEventListener('dblclick', event => {
+  const b = event.target.closest('[data-desk]');
+  const card = b && DESK.find(c => c.id === b.dataset.desk);
+  if (!card?.take) return;
+  if (deskPick !== card.id) { deskPick = card.id; local.set('deskPick', deskPick); dockPick(); }
+  card.take();
+});
+setInterval(renderDeskGrid, 500);
+
 // ── Simple view ─────────────────────────────────────────────────────────────
 // A narrow live panel for an OBS dock: clocks, period, score, timeouts, fouls,
 // possession, status and banners. Everything else lives in the full panel
@@ -2503,9 +2623,16 @@ const SIMPLE_PERIOD_LABEL = {HALF: 'Half', FINAL: 'Final'};
 let simpleBuilt = '';
 let simpleBannerSide = local.get('simpleBannerSide', 0);
 
+// The Simple view's controls show in the OBS dock (Simple view) and in the
+// left column of the Live tab.
+function simpleShown() {
+  return document.body.classList.contains('simpleView') || document.body.classList.contains('desk');
+}
+
 function setSimple(on) {
   document.body.classList.toggle('simpleView', on);
   local.set('view', on ? 'simple' : 'full');
+  if (deskReady) layoutDesk();
   if (on && liveDoc.ready) renderSimple();
 }
 
@@ -2513,7 +2640,7 @@ function setSimple(on) {
 // at a base size, then zoom so it fills the dock without scrolling.
 function fitSimple() {
   const box = byId('simple');
-  if (!document.body.classList.contains('simpleView') || !box.firstElementChild) return;
+  if (!document.body.classList.contains('simpleView') || box.classList.contains('inDesk') || !box.firstElementChild) return;
   const W = window.innerWidth;
   const H = window.innerHeight;
   const land = W / H >= 1.2;
@@ -2568,6 +2695,7 @@ function buildSimple(d) {
       <div class="sMid">
         <div class="sClock sGameClock"><span class="label">Game</span><div class="readWrap"><output class="readout sEdit" id="sGame" data-edit="game" title="Tap to type the time"></output>${nudge('game')}</div><button type="button" class="big primary" data-s="gameGo" id="sGameGo">Start</button></div>
         <div class="sClock sAuxClock"><div class="sAuxHead"><span class="label">${hoops ? 'Shot' : 'Play'}</span><label class="sOnBug" title="Show the ${hoops ? 'shot' : 'play'} clock on the scorebug. Off stays off even while ScoreSight sends readings; the next period or a reset turns it back on."><input type="checkbox" id="sAuxOn" data-s="auxOn"> On bug</label></div><div class="readWrap"><output class="readout sEdit" id="sAux" data-edit="aux" title="Tap to type seconds"></output>${nudge('aux')}</div><div class="sAuxBtns">${auxButtons}</div></div>
+        <div class="sDeskOnly sClockMore"><button type="button" data-s="gameReset" title="Reset the game clock to a full period">Reset clock</button><label class="check"><input type="checkbox" id="sShowClock" data-s="showClock"> Game clock on bug</label>${hoops ? '<label class="check"><input type="checkbox" id="sLinkAux" data-s="linkAux"> Shot clock stops with game clock</label>' : ''}</div>
         ${hoops ? '<div class="sPossRow"><span class="label">Poss.</span><div class="segmented" id="sPoss" role="group" aria-label="Possession"></div></div>' : ''}
         ${football}
         <div class="sStatus"><span class="label">Status</span><div class="row" id="sStatus"></div></div>
@@ -2590,7 +2718,7 @@ function buildSimple(d) {
 }
 
 function renderSimple() {
-  if (!document.body.classList.contains('simpleView')) return;
+  if (!simpleShown()) return;
   const d = L();
   const g = G();
   const s = d.settings[d.sport];
@@ -2617,6 +2745,8 @@ function renderSimple() {
   if (hoops) buttons(byId('sPoss'), [[0, '◀ ' + short(0)], [-1, 'Off'], [1, short(1) + ' ▶']], g.arrow, v => changeGame(game => { game.arrow = Number(v); }));
   else [0, 1].forEach(i => byId('sBall' + i).setAttribute('aria-pressed', String(g.possession === i)));
   byId('sAuxOn').checked = g.showAux && !g.auxOff;
+  byId('sShowClock').checked = g.showClock !== false;
+  if (byId('sLinkAux')) byId('sLinkAux').checked = byId('linkAux').checked;
   byId('sAux').closest('.sClock').classList.toggle('offBug', !(g.showAux && !g.auxOff));
   if (!hoops) {
     $$('#sDowns [data-down]').forEach(b => b.setAttribute('aria-pressed', String(Number(b.dataset.down) === g.down)));
@@ -2648,7 +2778,7 @@ function renderSimple() {
 
 function renderBreakRow() {
   const box = byId('sAds');
-  if (!box || !document.body.classList.contains('simpleView')) return;
+  if (!box || !simpleShown()) return;
   let html;
   if (breakState) {
     const left = timeLeft(breakState);
@@ -2664,7 +2794,7 @@ function renderBreakRow() {
 }
 
 function tickSimple() {
-  if (!document.body.classList.contains('simpleView') || !byId('sGame')) return;
+  if (!simpleShown() || !byId('sGame')) return;
   const g = G();
   const now = serverNow();
   const editing = byId('sEditor').dataset.field;
@@ -2737,6 +2867,9 @@ function simpleClick(event) {
     auxGo: () => toggleClock('aux'),
     auxReset: () => resetAux(b.dataset.kind),
     auxOn: () => setAuxOnBug(b.checked),
+    gameReset: () => byId('gameReset').click(),
+    showClock: () => changeGame(g => { g.showClock = b.checked; }),
+    linkAux: () => { byId('linkAux').checked = b.checked; local.set('linkAux', b.checked); },
     nudge: () => nudgeClock(b.dataset.key, Number(b.dataset.by)),
     nextPeriod,
     points: () => addPoints(i, Number(b.dataset.by)),
@@ -2804,6 +2937,7 @@ function render() {
   if (!liveDoc.ready) return;
   renderLive();
   renderSimple();
+  renderDeskGrid();
   renderStyle();
   if (!draftLoaded) { draftLoaded = true; loadDraftForm(); }
   else options(byId('gSide'), sideOptions());
@@ -2842,6 +2976,8 @@ byId('signOut').onclick = signOut;
     if (LOCAL) document.body.classList.add('obsMode');
     setSimple(local.get('view', LOCAL ? 'simple' : 'full') === 'simple');
     renderBreaksCard(true);
+    deskReady = true;
+    layoutDesk();
     byId('fansUrl').value = new URL('/fans/' + fanKey, location.origin).href;
     byId('fansOpen').href = byId('fansUrl').value;
     byId('feedUrl').value = new URL('/api/feed?key=' + feedKey, location.origin).href;

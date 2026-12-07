@@ -64,6 +64,23 @@
       <!-- LIVE: one game screen. Each team's scorebug controls and roster on its
            side; stat pad, clock and game situation in the middle. -->
       <section id="tab-live">
+        <!-- LIVE (score buttons): one screen. Game controls on the left, the
+             program and the graphics on air in the middle, the picked
+             graphic's settings on the right. -->
+        <div class="liveDesk" id="liveDesk">
+          <div class="deskCol deskGame" id="deskGame"></div>
+          <div class="deskCol deskMid">
+            <div id="deskMonitor"></div>
+            <section class="card deskGfx">
+              <header><h2>Graphics</h2><span class="muted">Pick one to set it up on the right. Double-click to put it on air.</span></header>
+              <div class="gfxGrid" id="gfxGrid"></div>
+            </section>
+          </div>
+          <div class="deskCol deskSide">
+            <div class="deskSideHead"><h2 id="deskSideTitle"></h2><span class="muted" id="deskSideSub"></span></div>
+            <div id="deskSide"></div>
+          </div>
+        </div>
         <section class="card gameStrip">
           <div class="gsPeriod">
             <div class="sitPick periodRow"><div class="between"><span class="label" style="margin:0">Period</span><button type="button" id="nextPeriod">Next →</button></div><div class="segmented" id="periodButtons" role="group" aria-label="Period"></div></div>
