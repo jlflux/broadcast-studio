@@ -87,6 +87,9 @@ function teamMarkup(i, layout) {
   if (layout === 'ribbon') {
     return `<div class="team ${side}" id="team${i}"><div class="plate">${name}<div class="sub"><div class="ticks" data-f="timeouts"></div>${fouls}</div></div>${mark}<div class="score" data-f="score"></div><span class="poss" data-f="poss"></span></div>`;
   }
+  if (layout === 'rail') {
+    return `<div class="team ${side}" id="team${i}"><span class="edge"></span>${mark}<div class="info">${name}<div class="sub"><div class="ticks" data-f="timeouts"></div>${fouls}</div></div><div class="score" data-f="score"></div><span class="poss" data-f="poss"></span></div>`;
+  }
   return `<div class="team ${side}" id="team${i}"><div class="trow">${name}</div>${mark}<div class="score" data-f="score"></div><div class="meta"><div class="ticks" data-f="timeouts"></div></div><span class="poss" data-f="poss"></span></div>`;
 }
 
@@ -107,6 +110,11 @@ function bugMarkup(layout, sport) {
   }
   if (layout === 'ribbon') {
     return `${teamMarkup(0, layout)}<div class="center" id="center"><div class="timing">${ARROWS[0]}${timing}${ARROWS[1]}</div><div class="situation" id="situation"></div></div>${teamMarkup(1, layout)}`;
+  }
+  // Rail: one slim line, the clock on a light cap in the middle; down &
+  // distance pops up above the cap.
+  if (layout === 'rail') {
+    return `${teamMarkup(0, layout)}<div class="center" id="center"><div class="situation" id="situation"></div>${ARROWS[0]}${timing}${ARROWS[1]}</div>${teamMarkup(1, layout)}`;
   }
   // Broadcast: basketball team fouls sit along the bottom of the clock area,
   // each on its team's side, so the logos keep their full size.
@@ -188,7 +196,7 @@ function paintBug() {
     if (foulsBox) foulsBox.hidden = !isHoops;
     if (isHoops && foulsBox) {
       const word = game.fouls[i] === 1 ? 'FOUL' : 'FOULS';
-      setText(field(i, 'fouls'), ['ribbon', 'badge', 'prime'].includes(style.layout) ? `${game.fouls[i]} ${word}` : `${word} ${game.fouls[i]}`);
+      setText(field(i, 'fouls'), ['ribbon', 'badge', 'prime', 'rail'].includes(style.layout) ? `${game.fouls[i]} ${word}` : `${word} ${game.fouls[i]}`);
       field(i, 'bonus').hidden = game.fouls[1 - i] < settings.bonusAt;
     }
     field(i, 'poss').classList.toggle('on', possession === i);
