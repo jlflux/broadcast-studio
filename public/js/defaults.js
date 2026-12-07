@@ -94,4 +94,9 @@ export function defaultGames() {
   return {schema: 1, lineup: [], current: '', past: []};
 }
 
-export const DEFAULT_DOCS = {live: defaultLive, ticker: defaultTicker, library: defaultLibrary, stats: defaultStats, gamecast: defaultGamecast, games: defaultGames};
+// Setups shared between devices (see control.js, "Shared setups").
+export function defaultDrafts() {
+  return {schema: 1};
+}
+
+export const DEFAULT_DOCS = {live: defaultLive, ticker: defaultTicker, library: defaultLibrary, stats: defaultStats, gamecast: defaultGamecast, games: defaultGames, drafts: defaultDrafts};
