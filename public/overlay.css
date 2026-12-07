@@ -420,3 +420,57 @@ html,body{width:100%;height:100%;margin:0;overflow:hidden;background:transparent
 /* The bar slides out from behind the bug. */
 @keyframes tgSlide0{from{transform:translateX(100%)}to{transform:none}}
 @keyframes tgSlide1{from{transform:translateX(-100%)}to{transform:none}}
+
+/* ── Rail: one slim line. Each team: a slanted team-color block with the logo
+   at the outer end, the name with timeouts and fouls under it, and the score
+   in a darker box next to the clock. The clock sits on a light cap in the
+   middle; down & distance pops up above the cap. ── */
+.bug.rail{position:relative;width:880px;height:58px;display:grid;grid-template-columns:minmax(0,1fr) 250px minmax(0,1fr);border-radius:8px;background:var(--dark)}
+.rail .team{display:grid;align-items:center;background:linear-gradient(180deg,var(--dark-hi,#1d2633),var(--dark));color:#fff;overflow:hidden}
+.rail .team.left{grid-template-columns:62px minmax(0,1fr) 74px;border-radius:8px 0 0 8px}
+.rail .team.right{grid-template-columns:74px minmax(0,1fr) 62px;border-radius:0 8px 8px 0}
+.rail .right .mark{order:3}.rail .right .info{order:2;align-items:flex-end;text-align:right}.rail .right .score{order:1}
+.rail .edge{position:absolute;top:0;bottom:0;width:62px;background:linear-gradient(180deg,var(--team),var(--team-dark))}
+.rail .left .edge{left:0;clip-path:polygon(0 0,100% 0,86% 100%,0 100%)}
+.rail .right .edge{right:0;clip-path:polygon(0 0,100% 0,100% 100%,14% 100%)}
+.rail .mark{position:relative;height:58px;display:grid;place-items:center;padding:8px 14px 8px 6px;color:var(--team-ink)}
+.rail .right .mark{padding:8px 6px 8px 14px}
+.rail .mark img{max-height:42px}
+.rail .short{font-size:20px;font-weight:800}
+.rail .info{min-width:0;display:flex;flex-direction:column;gap:3px;padding:0 10px}
+.rail .tname{display:flex;align-items:baseline;max-width:100%;min-width:0;font-weight:800;font-size:25px;line-height:1;text-transform:uppercase;letter-spacing:.02em;white-space:nowrap}
+.rail .right .tname{flex-direction:row-reverse}
+.rail .name{overflow:hidden;text-overflow:ellipsis}
+.rail .rank{background:none;color:#fff;opacity:.55;font-size:17px;padding:0;margin:0 4px 0 0}
+.rail .right .rank{margin:0 0 0 4px}
+.rail .record{font-size:15px;opacity:.6;margin:0 0 0 6px}
+.rail .right .record{margin:0 6px 0 0}
+.rail .sub{display:flex;align-items:center;gap:8px;height:12px}
+.rail .right .sub{flex-direction:row-reverse}
+.rail .ticks{width:72px;gap:3px}
+.rail .tick{height:4px;border-radius:2px;opacity:.25;background:#fff}
+.rail .tick.ready{opacity:1}
+.rail .fouls{font-size:13px;letter-spacing:.06em;opacity:.8;gap:5px}
+.rail .bonus{font-size:11px;padding:0 4px}
+.rail .score{height:58px;display:grid;place-items:center;font-size:44px;line-height:1;background:#0000004d}
+.rail .left .score{box-shadow:inset 1px 0 0 #ffffff14}
+.rail .right .score{box-shadow:inset -1px 0 0 #ffffff14}
+.rail .score.wide{font-size:36px}
+.rail .poss{top:0;height:3px;width:auto;border:0;background:var(--poss);box-shadow:0 0 8px var(--poss)}
+.rail .left .poss{left:62px;right:0}
+.rail .right .poss{left:0;right:62px}
+.rail.basketball .poss{display:none}
+.rail .center{position:relative;display:flex;align-items:center;justify-content:center;gap:12px;background:linear-gradient(180deg,var(--panel),var(--panel-lo));color:var(--panel-ink)}
+.rail .period{font-size:20px;letter-spacing:.06em;text-transform:uppercase;opacity:.75}
+.rail .clock{font-size:36px;line-height:1}
+.rail .aux{font-size:19px;height:28px;min-width:38px;color:#fff;background:var(--dark);border-color:var(--aux,#ffffff44)}
+.rail .situation{position:absolute;left:0;right:0;bottom:100%;height:26px;display:grid;place-items:center;border-radius:6px 6px 0 0;font-weight:800;font-size:17px;letter-spacing:.04em;text-transform:uppercase;background:linear-gradient(180deg,var(--sit,#2a3442),var(--sit-dark,#1d2430));color:var(--sit-ink,#fff)}
+.rail .situation:empty{display:none}
+/* Basketball's alternating-possession arrow, inside the clock cap. */
+.rail .parrow{position:absolute;top:50%;width:0;height:0;margin-top:-11px;border-top:11px solid transparent;border-bottom:11px solid transparent;opacity:0;transition:opacity .25s}
+.rail .parrow.left{left:8px;border-right:11px solid var(--poss)}
+.rail .parrow.right{right:8px;border-left:11px solid var(--poss)}
+.rail .parrow.on{opacity:1}
+.rail.football .parrow{display:none}
+.pop.rail{min-width:250px;height:34px;font-size:24px;border-radius:8px 8px 0 0}
+.pop.rail.top{border-radius:0 0 8px 8px}
