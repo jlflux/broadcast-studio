@@ -89,6 +89,15 @@ function matchup(root, full, live) {
 // Runs a few times a second while a full-screen is up: the matchup clock
 // counts down to the start time, or shows the scorebug's game clock.
 export function updateFullClock(root, full, live, now) {
+  // Halftime bug: the game clock (the halftime countdown on most scoreboards);
+  // hidden while it sits at 0:00.
+  const hb = root.querySelector('.hbClock');
+  if (hb) {
+    const game = live.games[live.sport];
+    const ms = game ? remaining(game.game, now) : 0;
+    const text = ms > 0 || game?.game?.end ? clockText(ms, live.sport === 'basketball') : '';
+    if (hb.textContent !== text) hb.textContent = text;
+  }
   const time = root.querySelector('.mClockTime');
   if (!time || !full?.clock) return;
   let text;
@@ -270,38 +279,94 @@ function leaders(root, full, live) {
 // Final score: floats over the game video (no backdrop). Each team: a white
 // strip with record, ranking and name over a team-color box with the logo and
 // the score. The middle has the brand logo over the label (FINAL).
-function final(root, full, live) {
+// Pieces the final-score looks share.
+function finalTeam(live, full, i) {
+  const t = live.teams[i];
+  const score = (live.games[live.sport]?.score || full.score || [0, 0])[i] ?? 0;
+  const rank = String(t.rank || '').trim();
+  return {t, score: String(score), rank: rank ? (/^\d+$/.test(rank) ? `#${rank}` : rank) : '', record: t.record || ''};
+}
+// At a final with a winner, the loser's score is dimmed.
+function finalWinner(live, full) {
   const score = live.games[live.sport]?.score || full.score || [0, 0];
-  const row = el('div', 'fnRow');
+  return /final/i.test(full.kicker || '') && score[0] !== score[1] ? (score[0] > score[1] ? 0 : 1) : -1;
+}
+function finalName(team, className) {
+  const name = el('div', className);
+  if (team.rank) name.append(el('small', 'fxRank', team.rank));
+  name.append(el('span', 'fxNameText', team.t.name));
+  name.dataset.fit = '';
+  return name;
+}
+function finalScore(team, className, dim) {
+  const node = el('span', `${className} fnScore${team.score.length > 2 ? ' wide' : ''}${dim ? ' dim' : ''}`, team.score);
+  return node;
+}
+function finalBrand(live, className) {
+  const box = el('div', className);
+  if (validImage(live.style.brandLogo)) box.append(picture(live.style.brandLogo));
+  return box;
+}
+const finalTitle = full => [full.title, full.subtitle].filter(Boolean).join(' · ');
+
+// Stage: the studio backdrop with each team's color glowing in from its side;
+// logo, name and record over each team, giant scores either side of the label.
+function finalStage(root, full, live) {
+  root.append(el('div', 'fsBg two'));
+  const win = finalWinner(live, full);
+  const top = el('div', 'stTop');
+  if (finalTitle(full)) top.append(el('div', 'stTitle', finalTitle(full)));
+  root.append(top);
+  const row = el('div', 'stRow');
   const team = i => {
-    const t = live.teams[i];
-    const box = el('div', `fnTeam ${i ? 'right' : 'left'}`);
-    const top = el('div', 'fnTop');
-    top.append(el('span', 'fnRecord', t.record || ''));
-    const name = el('span', 'fnName');
-    const rank = String(t.rank || '').trim();
-    if (rank) name.append(el('small', 'fnRank', /^\d+$/.test(rank) ? `#${rank}` : rank));
-    const text = el('span', 'fnNameText', t.name);
-    name.append(text);
-    name.dataset.fit = '';
-    top.append(name);
-    const body = el('div', 'fnBody');
-    body.append(logo(t, 'fnLogo'), el('span', 'fnScore' + (String(score[i]).length > 2 ? ' wide' : ''), String(score[i] ?? 0)));
-    box.append(top, body);
-    return box;
+    const data = finalTeam(live, full, i);
+    const box = el('div', `stTeam ${i ? 'right' : 'left'}`);
+    box.append(logo(data.t, 'stLogo'), finalName(data, 'stName'), el('div', 'stRecord', data.record));
+    return [box, finalScore(data, 'stScore', win >= 0 && win !== i)];
   };
-  const mid = el('div', 'fnMid');
-  const brand = el('div', 'fnBrand');
-  if (validImage(live.style.brandLogo)) brand.append(picture(live.style.brandLogo));
-  const label = el('div', 'fnLabel', full.kicker || 'Final');
+  const [t0, s0] = team(0);
+  const [t1, s1] = team(1);
+  const label = el('div', 'stLabel', full.kicker || 'Final');
   label.dataset.fit = '';
-  mid.append(brand, label);
-  row.append(team(0), mid, team(1));
-  root.append(row);
-  if (full.title || full.subtitle) {
-    const line = el('div', 'fnLine', [full.title, full.subtitle].filter(Boolean).join(' · '));
-    root.append(line);
+  row.append(t0, s0, label, s1, t1);
+  root.append(row, finalBrand(live, 'stBrand'));
+}
+
+// Final score (and halftime): the Stage look.
+function final(root, full, live) {
+  finalStage(root, full, live);
+}
+
+// Halftime bug: the Up next panel along the bottom with scores, replacing the
+// scorebug. Each team: color block, logo, record and name, big score toward
+// the middle; the middle says Halftime (or the period) with the game clock.
+function lowerScore(root, full, live) {
+  const panel = el('div', 'lmPanel hbPanel');
+  const row = el('div', 'lmRow hbRow');
+  const center = el('div', 'lmCenter hbCenter');
+  const label = el('div', 'hbLabel', full.kicker || 'Halftime');
+  label.dataset.fit = '';
+  center.append(label, el('div', 'hbClock'));
+  live.teams.forEach((team, i) => {
+    const data = finalTeam(live, full, i);
+    const side = el('div', `lmTeam hbTeam ${i ? 'right' : 'left'}`);
+    const text = el('div', 'lmText');
+    if (team.record) text.append(el('div', 'lmRecord', team.record));
+    const name = el('div', 'lmName', teamLabel(team));
+    name.dataset.fit = '';
+    text.append(name);
+    side.append(logo(team, 'lmLogo'), text, el('span', `hbScore fnScore${data.score.length > 2 ? ' wide' : ''}`, data.score));
+    row.append(side);
+    if (!i) row.append(center);
+  });
+  panel.append(row);
+  if (finalTitle(full) || validImage(live.style.brandLogo)) {
+    const foot = el('footer', 'lmFoot');
+    foot.append(el('span', '', finalTitle(full)));
+    if (validImage(live.style.brandLogo)) foot.append(picture(live.style.brandLogo, 'ltBrand'));
+    panel.append(foot);
   }
+  root.append(panel);
 }
 
 const KINDS = {matchup, lineup, keys, stats, leaders, final};
@@ -493,7 +558,7 @@ function renderLower(root, full, live) {
   root.append(panel);
 }
 
-export const LOWER_KINDS = ['matchup', 'lineup', 'keys', 'stats', 'leaders', 'upnext'];
+export const LOWER_KINDS = ['matchup', 'lineup', 'keys', 'stats', 'leaders', 'upnext', 'halftime'];
 
 // "Coming up next" is a matchup of the next game's teams (carried on the
 // graphic itself), not the teams on the scorebug.
@@ -508,10 +573,11 @@ export function renderFull(root, full, live) {
     return;
   }
   root.replaceChildren();
+  if (full.kind === 'halftime') { root.className = 'fs lower halftime'; paletteVars(root, live, -1); lowerScore(root, full, live); return; }
   if (full.mode === 'lower' && LOWER_KINDS.includes(full.kind)) { renderLower(root, full, live); return; }
   root.className = `fs ${full.kind}`;
   paletteVars(root, live, full.kind === 'lineup' || full.kind === 'keys' ? full.side : -1);
-  if (full.kind === 'final') { final(root, full, live); return; }
+  if (full.kind === 'final') { root.classList.add('look-stage'); final(root, full, live); return; }
   const two = ['matchup', 'stats', 'leaders'].includes(full.kind);
   root.append(el('div', two ? 'fsBg two' : 'fsBg'));
   (KINDS[full.kind] || keys)(root, full, live);

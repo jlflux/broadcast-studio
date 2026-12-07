@@ -5,7 +5,7 @@
 import {boxScore, compareRows, lineScore} from './stats-engine.js';
 import {CLASSES, gameKicker} from './stat-graphics.js';
 
-export const FULL_KINDS = [['matchup', 'Matchup'], ['lineup', 'Lineup'], ['keys', 'Keys to the game'], ['stats', 'Score & stats'], ['leaders', 'Leaders'], ['upnext', 'Up next'], ['final', 'Final score']];
+export const FULL_KINDS = [['matchup', 'Matchup'], ['lineup', 'Lineup'], ['keys', 'Keys to the game'], ['stats', 'Score & stats'], ['leaders', 'Leaders'], ['upnext', 'Up next'], ['final', 'Final score'], ['halftime', 'Halftime bug']];
 export const LINEUP_MAX = {basketball: 5, football: 12};
 const cut = (text, max) => String(text ?? '').trim().slice(0, max);
 
@@ -18,6 +18,7 @@ export function defaultFullDrafts() {
     leaders: {kicker: '', title: 'Game Leaders', subtitle: ''},
     upnext: {kicker: '', title: '', subtitle: '', game: '', clock: 'start', startTime: '', clockLabel: ''},
     final: {kicker: '', title: '', subtitle: ''},
+    halftime: {kicker: '', title: '', subtitle: ''},
   };
 }
 
@@ -76,6 +77,15 @@ export function finalFull(draft, live) {
   const game = live.games[live.sport];
   const label = cut(draft.kicker, 30) || autoKicker(game.period) || 'Final';
   return base('final', {...draft, side: -1, kicker: label}, {score: game.score.slice(0, 2).map(n => Math.min(299, Math.max(0, Math.round(Number(n) || 0))))});
+}
+
+// Halftime bug: a bigger scorebug in the Up next panel's style, in place of the
+// scorebug: both teams with logo, record, name and score, the period label and
+// the game clock in the middle. Always a lower third.
+export function halftimeFull(draft, live) {
+  const game = live.games[live.sport];
+  const label = cut(draft.kicker, 30) || autoKicker(game.period) || 'Halftime';
+  return base('halftime', {...draft, side: -1, kicker: label}, {mode: 'lower', score: game.score.slice(0, 2).map(n => Math.min(299, Math.max(0, Math.round(Number(n) || 0))))});
 }
 
 export function keysFull(draft) {

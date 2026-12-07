@@ -186,3 +186,17 @@ test('a shot clock taken off the bug by hand is allowed in the live doc', () => 
   live.games.basketball.auxOff = 'yes';
   assert.ok(!validLive(live));
 });
+
+test('halftime bug: always a lower third, label from the period, passes validation', async () => {
+  const {halftimeFull} = await import('../public/js/fullscreens.js');
+  const live = defaultLive();
+  live.sport = 'basketball';
+  live.games.basketball.score = [31, 34];
+  live.games.basketball.period = 'HALF';
+  const full = halftimeFull({kicker: '', title: '', subtitle: ''}, live);
+  assert.equal(full.kind, 'halftime');
+  assert.equal(full.mode, 'lower');
+  assert.equal(full.kicker, 'Halftime');
+  live.full = {...full, id: 'h1', showAt: 1, hideAt: 0};
+  assert.ok(validLive(live));
+});

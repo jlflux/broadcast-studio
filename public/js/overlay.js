@@ -588,7 +588,7 @@ const isLower = full => Boolean(full && full.mode === 'lower' && LOWER_KINDS.inc
 const covered = () => Boolean(live) && !previewMode && fullUp(live.full, now()) && !isLower(live.full);
 const lowerUp = () => Boolean(live) && !previewMode && fullUp(live.full, now()) && isLower(live.full);
 // The matchup lower third is for when the game isn't on: it takes the scorebug's place.
-const matchupLower = () => lowerUp() && live.full.kind === 'matchup';
+const matchupLower = () => lowerUp() && ['matchup', 'halftime'].includes(live.full.kind);
 // The lower-third panel sits above the scorebug when the scorebug is low on the screen.
 function placeLower(element) {
   if (!element.classList.contains('lower')) return;
@@ -612,7 +612,7 @@ function paintFull() {
   const keyNow = JSON.stringify([full, live.teams.map(t => [t.name, t.short, t.rank, t.record, t.color, t.accent, t.logo.length, t.logoBacking]),
     live.style.dark, live.style.accent, live.style.brandLogo?.length]);
   // The final score follows the scorebug while it's up (a correction shows at once).
-  if (full.kind === 'final' && !element.hidden) {
+  if (['final', 'halftime'].includes(full.kind) && !element.hidden) {
     element.querySelectorAll('.fnScore').forEach((node, i) => {
       const value = String(live.games[live.sport]?.score?.[i] ?? 0);
       if (node.textContent !== value) { node.textContent = value; node.classList.toggle('wide', value.length > 2); }

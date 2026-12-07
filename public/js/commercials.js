@@ -11,7 +11,7 @@ const DONE = ['OBS_MEDIA_STATE_ENDED', 'OBS_MEDIA_STATE_STOPPED'];
 const ACTION = name => `OBS_WEBSOCKET_MEDIA_INPUT_ACTION_${name}`;
 
 export function defaultBreaks() {
-  return {how: 'wipe', auto: true, slots: []};
+  return {how: 'cut', auto: true, slots: []};
 }
 
 export function cleanBreaks(saved) {
