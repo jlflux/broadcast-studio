@@ -224,8 +224,8 @@ document.addEventListener('click', event => {
 
 // ── Live tab ────────────────────────────────────────────────────────────────
 const PERIODS = {
-  football: ['1st', '2nd', 'HALF', '3rd', '4th', 'OT', '2OT', '3OT', '4OT', 'FINAL'],
-  basketball: ['1st', '2nd', 'HALF', '3rd', '4th', 'OT', '2OT', '3OT', 'FINAL'],
+  football: ['PREGAME', '1st', '2nd', 'HALF', '3rd', '4th', 'OT', '2OT', '3OT', '4OT', 'FINAL'],
+  basketball: ['PREGAME', '1st', '2nd', 'HALF', '3rd', '4th', 'OT', '2OT', '3OT', 'FINAL'],
 };
 const STATUSES = {football: ['TIMEOUT', 'HALFTIME', 'FLAG'], basketball: ['TIMEOUT', 'HALFTIME']};
 const QUICK_BANNERS = {
@@ -339,8 +339,8 @@ function periodMs(d, sport, period) {
 function nextPeriod() {
   changeGame((g, d) => {
     const order = ['1st', '2nd', '3rd', '4th', 'OT', '2OT', '3OT', '4OT', '5OT'];
-    const at = order.indexOf(g.period === 'HALF' ? '2nd' : g.period);
-    if (at < 0 || at === order.length - 1) return false;
+    const at = g.period === 'PREGAME' ? -1 : order.indexOf(g.period === 'HALF' ? '2nd' : g.period);
+    if ((at < 0 && g.period !== 'PREGAME') || at === order.length - 1) return false;
     g.period = order[at + 1];
     const ms = periodMs(d, d.sport, g.period);
     g.game = {ms, end: 0};
@@ -2736,7 +2736,7 @@ setInterval(renderDeskGrid, 500);
 // possession, status and banners. Everything else lives in the full panel
 // (Setup), one click away. Saved per computer; on by default in OBS mode.
 const SIMPLE_POINTS = {basketball: [1, 2, 3, -1], football: [6, 3, 2, 1, -1]};
-const SIMPLE_PERIOD_LABEL = {HALF: 'Half', FINAL: 'Final'};
+const SIMPLE_PERIOD_LABEL = {PREGAME: 'Pre', HALF: 'Half', FINAL: 'Final'};
 let simpleBuilt = '';
 let simpleBannerSide = local.get('simpleBannerSide', 0);
 
