@@ -2997,7 +2997,7 @@ byId('signOut').onclick = signOut;
     byId('fansOpen').href = byId('fansUrl').value;
     byId('feedUrl').value = new URL('/api/feed?key=' + feedKey, location.origin).href;
     await Promise.all([liveDoc.start(), tickerDoc.start(), libraryDoc.start(), statsDoc.start(), gamesDoc.start()]);
-    if (!liveDoc.ready) throw new Error('Could not load the game. Check the database connection and reload.');
+    if (!liveDoc.ready) throw new Error(`Could not load the game. ${liveDoc.error && liveDoc.error !== 'Disconnected' ? liveDoc.error : 'Check the database connection and reload.'}`);
     byId('app').hidden = false;
     // Older rosters were matched to teams by name; link them to their team once.
     if (libraryDoc.ready && linkRosters(copy(libraryDoc.doc))) libraryDoc.commit(lib => linkRosters(lib) || false).catch(fail);
