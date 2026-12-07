@@ -25,6 +25,7 @@ const liveDoc = new Doc('live', {onChange: () => { render(); publishObs(); }, in
 const tickerDoc = new Doc('ticker', {onChange: () => { renderTicker(); publishObs(); }, interval: LOCAL ? 1000 : 5000});
 const libraryDoc = new Doc('library', {onChange: () => renderLibrary(), interval: 6000});
 const gamesDoc = new Doc('games', {onChange: () => { renderLineup(); renderFullTab(); }, interval: 3000});
+const draftsDoc = new Doc('drafts', {onChange: () => applyShared(), interval: 2500});
 const statsDoc = new Doc('stats', {onChange: () => { renderStatsLinks(); renderStatGraphics(); renderFullTab(); renderGame(); renderBoxTab(); if (liveDoc.ready) renderTeamEditors(); }, interval: 1500});
 const L = () => liveDoc.doc;
 const G = () => L().games[L().sport];
@@ -41,6 +42,82 @@ const local = {
   get: (key, fallback) => { try { const v = localStorage.getItem('studio.' + key); return v === null ? fallback : JSON.parse(v); } catch { return fallback; } },
   set: (key, value) => { try { localStorage.setItem('studio.' + key, JSON.stringify(value)); } catch {} },
 };
+
+// ── Shared setups ───────────────────────────────────────────────────────────
+// Setups that follow you between devices: full-screen drafts (titles, lineup
+// picks, keys), the lower third draft, stat graphic settings and the
+// commercials list. They live in the 'drafts' doc on the server (or this
+// computer's storage in OBS mode); a copy is kept here so the page opens with
+// the last values before the server answers. Things that belong to one device
+// (OBS address, which tab is open, ScoreSight prefix) stay in `local`.
+const SHARED = ['lower', 'gSeconds', 'full', 'fsSize', 'fsWipe', 'sgPlayer', 'sgPlace', 'sgSeconds', 'breaks'];
+const LEGACY = {lower: 'draft', full: 'fsDrafts'};
+const shared = {
+  get(name, fallback) {
+    const cached = local.get('shared.' + name, undefined);
+    if (cached !== undefined) return cached;
+    return local.get(LEGACY[name] || name, fallback);
+  },
+  set(name, value) {
+    local.set('shared.' + name, value);
+    sharedPending[name] = JSON.parse(JSON.stringify(value ?? null));
+    clearTimeout(sharedTimer);
+    sharedTimer = setTimeout(flushShared, 400);
+  },
+};
+var sharedPending = {};
+var sharedTimer = 0;
+var sharedSeen = {};
+function flushShared() {
+  const batch = sharedPending;
+  sharedPending = {};
+  if (!Object.keys(batch).length) return;
+  for (const [name, value] of Object.entries(batch)) sharedSeen[name] = JSON.stringify(value);
+  draftsDoc.commit(d => { d.schema = 1; Object.assign(d, batch); }).catch(error => {
+    // Keep the change and try again with the next edit (or in a few seconds).
+    sharedPending = {...batch, ...sharedPending};
+    clearTimeout(sharedTimer);
+    sharedTimer = setTimeout(flushShared, 4000);
+    console.warn('Saving shared setups failed', error);
+  });
+}
+// Another device changed a setup: take it in, unless you're typing in a field
+// right now (then it waits until you click out, so your typing isn't replaced).
+var sharedDeferred = false;
+function applyShared() {
+  if (!draftsDoc.ready || !sharedReady) return;
+  const active = document.activeElement;
+  if (active && active.matches?.('input:not([type=checkbox]):not([type=radio]):not([type=file]), textarea, select') && !active.closest('#simple')) {
+    sharedDeferred = true;
+    return;
+  }
+  sharedDeferred = false;
+  const doc = draftsDoc.doc || {};
+  const changed = new Set();
+  for (const name of SHARED) {
+    if (!(name in doc) || name in sharedPending) continue;
+    const text = JSON.stringify(doc[name]);
+    if (sharedSeen[name] === text) continue;
+    sharedSeen[name] = text;
+    local.set('shared.' + name, doc[name]);
+    changed.add(name);
+  }
+  if (changed.size) takeShared(changed, doc);
+}
+document.addEventListener('focusout', () => setTimeout(() => { if (sharedDeferred) applyShared(); }, 50));
+var sharedReady = false;
+// First load on this device: anything the server doesn't have yet comes from
+// here (that's how setups made before sharing existed get carried over).
+function startShared() {
+  sharedReady = true;
+  const doc = draftsDoc.doc || {};
+  for (const name of SHARED) {
+    if (name in doc) continue;
+    const mine = local.get('shared.' + name, undefined) ?? local.get(LEGACY[name] || name, undefined);
+    if (mine !== undefined && mine !== null) shared.set(name, mine);
+  }
+  applyShared();
+}
 
 function confirmBox(title, text, ok = 'OK') {
   const dialog = byId('confirmDialog');
@@ -515,8 +592,26 @@ const clearBanner = () => change(d => { d.banner = null; });
 byId('bannerClear').onclick = clearBanner;
 byId('monitorClearBanner').onclick = clearBanner;
 
+// Put setups from another device into this page.
+function takeShared(names, doc) {
+  if (names.has('lower') && doc.lower) { draft = {...draft, ...doc.lower}; loadDraftForm(); }
+  if (names.has('gSeconds')) byId('gSeconds').value = doc.gSeconds || '';
+  if (names.has('full') && doc.full) {
+    for (const [kind, saved] of Object.entries(doc.full)) if (fsDrafts[kind] && saved) Object.assign(fsDrafts[kind], saved);
+  }
+  if (names.has('fsSize')) fsSize = doc.fsSize === 'lower' ? 'lower' : 'full';
+  if (names.has('fsWipe')) byId('fsWipe').checked = doc.fsWipe !== false;
+  if (names.has('full') || names.has('fsSize')) renderFullTab(true);
+  if (names.has('sgPlayer')) sgPlayer = doc.sgPlayer || null;
+  if (names.has('sgPlace')) { sgPlace = doc.sgPlace === 'bug' ? 'bug' : 'team'; renderSgPlace(); }
+  if (names.has('sgSeconds')) byId('sgSeconds').value = doc.sgSeconds || '';
+  if (names.has('sgPlayer') || names.has('sgPlace')) renderStatGraphics(true);
+  if (names.has('breaks')) { breakSettings = cleanBreaks(doc.breaks); renderBreaksCard(true); renderBreakRow(); }
+  if (liveDoc.ready) renderSimple();
+}
+
 // ── Graphics tab ────────────────────────────────────────────────────────────
-let draft = local.get('draft', null) || {type: 'player', kicker: '', title: '', subtitle: '', number: '', stat: '', side: 0, photo: '', image: '', rows: []};
+let draft = shared.get('lower', null) || {type: 'player', kicker: '', title: '', subtitle: '', number: '', stat: '', side: 0, photo: '', image: '', rows: []};
 let draftLoaded = false;
 
 function readDraftForm() {
@@ -530,7 +625,7 @@ function readDraftForm() {
     const inputs = $$('input', row).map(i => i.value.trim());
     return draft.type === 'compare' ? {left: inputs[0], label: inputs[1], right: inputs[2]} : {label: inputs[0], left: inputs[1]};
   }).filter(r => r.label);
-  local.set('draft', draft);
+  shared.set('lower', draft);
 }
 
 function rowEditor(row = {}) {
@@ -587,14 +682,14 @@ byId('graphicForm').oninput = () => readDraftForm();
 // the last graphic carries over by accident. Doesn't touch what's on air.
 byId('gBlank').onclick = () => {
   draft = {type: draft.type, side: draft.side, kicker: '', title: '', subtitle: '', number: '', stat: '', photo: '', photoPos: '', image: '', rows: []};
-  local.set('draft', draft);
+  shared.set('lower', draft);
   loadDraftForm();
   byId('gImage').value = '';
   toast('Fields cleared');
 };
 ['gPhotoX', 'gPhotoY'].forEach(id => byId(id).addEventListener('change', () => {
   draft.photoPos = `${byId('gPhotoX').value} ${byId('gPhotoY').value}`;
-  local.set('draft', draft);
+  shared.set('lower', draft);
   loadDraftForm();
 }));
 byId('gAddRow').onclick = () => {
@@ -606,12 +701,12 @@ byId('gImage').onchange = async event => {
     const isPhoto = draft.type === 'player';
     const data = await readImage(event.target.files[0], isPhoto ? {maxWidth: 420, maxHeight: 420, type: 'image/jpeg', quality: 0.84} : {maxWidth: 360, maxHeight: 180});
     if (isPhoto) { draft.photo = data; draft.photoPos = 'center top'; } else draft.image = data;
-    local.set('draft', draft);
+    shared.set('lower', draft);
     loadDraftForm();
   } catch (error) { fail(error); }
   event.target.value = '';
 };
-byId('gImageClear').onclick = () => { if (draft.type === 'player') draft.photo = ''; else draft.image = ''; loadDraftForm(); local.set('draft', draft); };
+byId('gImageClear').onclick = () => { if (draft.type === 'player') draft.photo = ''; else draft.image = ''; loadDraftForm(); shared.set('lower', draft); };
 
 function graphicFromDraft(source = draft) {
   const graphic = {type: source.type, title: source.title.slice(0, 90), kicker: source.kicker || '', subtitle: source.subtitle || '', side: source.side ?? -1, rows: (source.rows || []).slice(0, 6)};
@@ -624,14 +719,14 @@ function takeGraphic(source) {
   const graphic = graphicFromDraft(source);
   if (!graphic.title) { toast('Add a name or headline first.', 'error'); return; }
   const seconds = Number(byId('gSeconds').value) || 0;
-  local.set('gSeconds', seconds);
+  shared.set('gSeconds', seconds);
   change(d => { d.graphic = {...graphic, id: uid(), until: seconds > 0 ? serverNow() + seconds * 1000 : 0}; }, 'Graphic is live');
 }
 byId('graphicForm').onsubmit = event => { event.preventDefault(); readDraftForm(); takeGraphic(draft); };
 const clearGraphic = () => change(d => { d.graphic = null; });
 byId('gClear').onclick = clearGraphic;
 byId('monitorClearGraphic').onclick = clearGraphic;
-byId('gSeconds').value = local.get('gSeconds', 0) || '';
+byId('gSeconds').value = shared.get('gSeconds', 0) || '';
 byId('gSave').onclick = () => {
   readDraftForm();
   if (!draft.title) { toast('Add a name or headline first.', 'error'); return; }
@@ -652,7 +747,7 @@ function renderPresets() {
     row.innerHTML = `<span class="onair">${esc(g.type.toUpperCase())}</span><strong>${esc(g.title)}${g.kicker ? ` <span class="muted">· ${esc(g.kicker)}</span>` : ''}</strong>
       <button type="button" class="primary" data-act="take">Take live</button><button type="button" data-act="edit">Edit</button><button type="button" class="ghost" data-act="delete" aria-label="Delete">✕</button>`;
     row.querySelector('[data-act=take]').onclick = () => takeGraphic(g);
-    row.querySelector('[data-act=edit]').onclick = () => { draft = {...copy(g), photo: g.photo || '', image: g.image || ''}; loadDraftForm(); local.set('draft', draft); };
+    row.querySelector('[data-act=edit]').onclick = () => { draft = {...copy(g), photo: g.photo || '', image: g.image || ''}; loadDraftForm(); shared.set('lower', draft); };
     row.querySelector('[data-act=delete]').onclick = () => libraryDoc.commit(lib => { lib.presets = lib.presets.filter(p => p.id !== preset.id); }).catch(fail);
     return row;
   }));
@@ -709,7 +804,7 @@ byId('loadPlayer').onclick = async () => {
     photo: await photoData(player.photo), image: '',
   };
   loadDraftForm();
-  local.set('draft', draft);
+  shared.set('lower', draft);
   toast('Player card loaded. Check it, then take it live.');
 };
 byId('loadCompare').onclick = () => {
@@ -718,7 +813,7 @@ byId('loadCompare').onclick = () => {
   draft = {type: 'compare', side: -1, title: 'Team Stats', kicker: g.period === 'HALF' ? 'Halftime' : g.period === 'FINAL' ? 'Final' : `${g.period} ${stats.sport === 'football' ? 'Quarter' : 'Period'}`,
     subtitle: '', rows: compareRows(stats.sport, boxScore(stats.sport, stats)), photo: '', image: ''};
   loadDraftForm();
-  local.set('draft', draft);
+  shared.set('lower', draft);
 };
 
 // ── Live tab: stat entry ─────────────────────────────────────────────────────
@@ -848,7 +943,7 @@ byId('bxNew').onclick = async () => {
 // Pick a player (or a team graphic), see it in the preview with the numbers
 // already filled in, then Take. The numbers are copied into the on-air
 // graphic at the moment of Take, so they don't change while it's up.
-let sgPlayer = local.get('sgPlayer', null); // {team, id}
+let sgPlayer = shared.get('sgPlayer', null); // {team, id}
 let sgPick = null;                           // {scope: 'player'|'team', key, team, id}
 const sgPhotos = new Map();
 let sgKey = '';
@@ -923,7 +1018,7 @@ function renderStatGraphics(force = false) {
   sgKey = key;
 
   setText('sgInfo', `${stats.events.length} plays logged${L().sport !== 'basketball' ? ' · scorebug is on football' : ''}`);
-  if (sgPlayer && !sgRoster(sgPlayer.team, sgPlayer.id)) { sgPlayer = null; local.set('sgPlayer', null); }
+  if (sgPlayer && !sgRoster(sgPlayer.team, sgPlayer.id)) { sgPlayer = null; shared.set('sgPlayer', null); }
   if (sgPick?.scope === 'player' && !sgRoster(sgPick.team, sgPick.id)) sgPick = null;
 
   const box = boxScore('basketball', stats);
@@ -937,7 +1032,7 @@ function renderStatGraphics(force = false) {
   $$('#sgPlayers [data-id]').forEach(b => {
     b.onclick = () => {
       sgPlayer = {team: Number(b.dataset.team), id: b.dataset.id};
-      local.set('sgPlayer', sgPlayer);
+      shared.set('sgPlayer', sgPlayer);
       sgPick = {scope: 'player', key: 'line', ...sgPlayer};
       renderStatGraphics(true);
     };
@@ -953,14 +1048,14 @@ function renderStatGraphics(force = false) {
 
 // Where stat graphics show: out from the team's end of the scorebug, or above
 // the bug. Team graphics (both teams) can't come from one side.
-let sgPlace = local.get('sgPlace', 'team') === 'bug' ? 'bug' : 'team';
+let sgPlace = shared.get('sgPlace', 'team') === 'bug' ? 'bug' : 'team';
 const withPlace = graphic => ({...graphic, place: sgPlace === 'team' && !(graphic.type === 'player' && graphic.side >= 0) ? 'bug' : sgPlace});
 function renderSgPlace() { $$('#sgPlace [data-place]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.place === sgPlace))); }
 byId('sgPlace').onclick = event => {
   const place = event.target.closest('[data-place]')?.dataset.place;
   if (!place) return;
   sgPlace = place;
-  local.set('sgPlace', place);
+  shared.set('sgPlace', place);
   renderSgPlace();
   renderStatGraphics(true);
 };
@@ -978,13 +1073,13 @@ async function sgTake(pick) {
   }
   if (!item) { toast('That graphic isn’t available anymore. The stats changed.', 'error'); renderStatGraphics(true); return; }
   const seconds = Number(byId('sgSeconds').value) || 0;
-  local.set('sgSeconds', seconds);
+  shared.set('sgSeconds', seconds);
   const who = sgName(pick);
   change(d => { d.graphic = {...withPlace(item.graphic), id: uid(), until: seconds > 0 ? serverNow() + seconds * 1000 : 0}; },
     `${who ? who + ' · ' : ''}${item.label} is live`);
 }
 
-byId('sgSeconds').value = local.get('sgSeconds', 8) || '';
+byId('sgSeconds').value = shared.get('sgSeconds', 8) || '';
 byId('sgTake').onclick = () => { if (sgPick) sgTake(sgPick); };
 byId('sgClear').onclick = () => clearGraphic();
 byId('sgEdit').onclick = () => {
@@ -992,7 +1087,7 @@ byId('sgEdit').onclick = () => {
   if (!item) return;
   draft = {kicker: '', subtitle: '', number: '', stat: '', photo: '', image: '', rows: [], ...copy(item.graphic)};
   loadDraftForm();
-  local.set('draft', draft);
+  shared.set('lower', draft);
   setTab('graphics');
   toast('Loaded into the Graphics tab. Edit it, then take it live.');
 };
@@ -1003,14 +1098,14 @@ byId('sgPreview').addEventListener('load', () => setTimeout(sgSendPreview, 300))
 // out" on, the full-screen goes up (and comes down) while a wipe covers the
 // screen. The numbers are locked in at Take, like stat graphics.
 const fsDrafts = defaultFullDrafts();
-for (const [kind, saved] of Object.entries(local.get('fsDrafts', {}) || {})) if (fsDrafts[kind]) Object.assign(fsDrafts[kind], saved);
+for (const [kind, saved] of Object.entries(shared.get('full', {}) || {})) if (fsDrafts[kind]) Object.assign(fsDrafts[kind], saved);
 let fsKind = fsDrafts[local.get('fsKind', 'matchup')] ? local.get('fsKind', 'matchup') : 'matchup';
-let fsSize = local.get('fsSize', 'full') === 'lower' ? 'lower' : 'full';
+let fsSize = shared.get('fsSize', 'full') === 'lower' ? 'lower' : 'full';
 // Every full-screen has a lower-third version.
 const fsLower = () => fsSize === 'lower' && LOWER_KINDS.includes(fsKind);
 const fsPhotos = new Map();
 const fsLabel = kind => FULL_KINDS.find(([k]) => k === kind)?.[1] || 'Full-screen';
-const saveFs = () => { local.set('fsDrafts', fsDrafts); local.set('fsKind', fsKind); };
+const saveFs = () => { shared.set('full', fsDrafts); local.set('fsKind', fsKind); };
 const fsDraft = () => fsDrafts[fsKind];
 const pid = p => p.id || `${p.num}|${p.name}`;
 
@@ -1217,11 +1312,11 @@ byId('fsSize').onclick = event => {
   const size = event.target.closest('[data-size]')?.dataset.size;
   if (!size || event.target.closest('button').disabled) return;
   fsSize = size;
-  local.set('fsSize', fsSize);
+  shared.set('fsSize', fsSize);
   renderFullTab(true);
 };
-byId('fsWipe').checked = local.get('fsWipe', true);
-byId('fsWipe').onchange = event => local.set('fsWipe', event.target.checked);
+byId('fsWipe').checked = shared.get('fsWipe', true);
+byId('fsWipe').onchange = event => shared.set('fsWipe', event.target.checked);
 byId('fsPreview').addEventListener('load', () => setTimeout(fsSendPreview, 300));
 
 async function fsTake() {
@@ -1284,7 +1379,7 @@ async function inlineImages(value, cache = new Map()) {
 }
 async function makeBackup() {
   if (LOCAL) return exportAll();
-  const docs = {live: liveDoc.doc, ticker: tickerDoc.doc, library: libraryDoc.doc, stats: statsDoc.doc, games: gamesDoc.doc};
+  const docs = {live: liveDoc.doc, ticker: tickerDoc.doc, library: libraryDoc.doc, stats: statsDoc.doc, games: gamesDoc.doc, drafts: draftsDoc.doc};
   const refs = new Set(JSON.stringify(docs).match(/photo:[a-z0-9-]{6,40}/g) || []);
   for (const ref of refs) {
     const doc = await getDoc(ref).catch(() => null);
@@ -1320,7 +1415,7 @@ byId('backupRestore').onclick = async () => {
       const count = await importAll(backup, {replace: true});
       toast(`Restored ${count} items. Reloading…`);
     } else {
-      const order = ['library', 'games', 'stats', 'ticker', 'live'];
+      const order = ['library', 'games', 'stats', 'ticker', 'drafts', 'live'];
       for (const [key, doc] of Object.entries(backup.docs)) {
         if (!key.startsWith('photo:')) continue;
         // Photos are write-once: save under the same key if it isn't here yet.
@@ -1331,7 +1426,7 @@ byId('backupRestore').onclick = async () => {
       }
       for (const key of order) {
         const doc = backup.docs[key];
-        const target = {library: libraryDoc, games: gamesDoc, stats: statsDoc, ticker: tickerDoc, live: liveDoc}[key];
+        const target = {library: libraryDoc, games: gamesDoc, stats: statsDoc, ticker: tickerDoc, drafts: draftsDoc, live: liveDoc}[key];
         if (doc && target) await target.commit(d => { Object.keys(d).forEach(k => delete d[k]); Object.assign(d, doc); });
       }
       toast('Restored. Reloading…');
@@ -2365,9 +2460,9 @@ byId('feedCopy').onclick = () => copyText(byId('feedUrl').value, 'Feed URL');
 // Each commercial is an OBS scene with a video in it. Pressing one switches to
 // that scene (under a wipe, with OBS's Fade, or as a cut), plays the video from
 // the top, and switches back to the scene that was live when the video ends.
-let breakSettings = cleanBreaks(local.get('breaks', null));
+let breakSettings = cleanBreaks(shared.get('breaks', null));
 let breakState = null;
-const saveBreaks = () => local.set('breaks', breakSettings);
+const saveBreaks = () => shared.set('breaks', breakSettings);
 
 // Use one of OBS's transitions for a switch, then put the usual one back.
 async function borrowTransition(name, fn) {
@@ -2996,8 +3091,9 @@ byId('signOut').onclick = signOut;
     byId('fansUrl').value = new URL('/fans/' + fanKey, location.origin).href;
     byId('fansOpen').href = byId('fansUrl').value;
     byId('feedUrl').value = new URL('/api/feed?key=' + feedKey, location.origin).href;
-    await Promise.all([liveDoc.start(), tickerDoc.start(), libraryDoc.start(), statsDoc.start(), gamesDoc.start()]);
+    await Promise.all([liveDoc.start(), tickerDoc.start(), libraryDoc.start(), statsDoc.start(), gamesDoc.start(), draftsDoc.start()]);
     if (!liveDoc.ready) throw new Error(`Could not load the game. ${liveDoc.error && liveDoc.error !== 'Disconnected' ? liveDoc.error : 'Check the database connection and reload.'}`);
+    startShared();
     byId('app').hidden = false;
     // Older rosters were matched to teams by name; link them to their team once.
     if (libraryDoc.ready && linkRosters(copy(libraryDoc.doc))) libraryDoc.commit(lib => linkRosters(lib) || false).catch(fail);
