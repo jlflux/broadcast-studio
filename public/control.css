@@ -393,9 +393,10 @@ body.simpleView{font-size:13px}
 .sAds button{flex:none;font-size:13px;padding:0 9px;max-width:170px;overflow:hidden;text-overflow:ellipsis}
 .sAdNow{flex:1;min-width:0;font:700 14px/1.1 "Barlow Condensed",sans-serif;text-transform:uppercase;letter-spacing:.03em;color:#ffb4b6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sAdNow b{color:#fff}.sAdNow em{font-style:normal;color:var(--amber);margin-left:4px}
-.sLand .sBreak{flex-wrap:nowrap}
+/* Break buttons sit beside the graphics when they fit, else on their own line. */
+.sAdGroup{display:flex;align-items:center;gap:6px;flex:1 1 240px;min-width:0}
 .sLand .sAds{flex:1 1 auto;overflow-x:auto;scrollbar-width:thin}
-.sLand .sBreakLabel{margin-left:6px}
+.sLand .sLineups{flex:none}
 .breakRow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) minmax(0,1fr) auto auto;gap:6px;align-items:center}
 .breakFound{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 

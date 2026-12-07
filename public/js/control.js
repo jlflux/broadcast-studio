@@ -14,7 +14,7 @@ import {TEXT_FIELDS, createScoreSightIn, createTextOut, defaultTextSettings} fro
 import {coverAt, fullUp, newTransition} from './transitions.js';
 import {LOWER_KINDS} from './full-layer.js';
 import {linkRosters, playsSport, rosterFor, savedTeamFor, sortTeams, teamLabel, teamTag} from './teams.js';
-import {CLOCK_LABEL, FULL_KINDS, LINEUP_MAX, autoKicker, defaultFullDrafts, finalFull, keysFull, leadersFull, lineupFull, matchupFull, statsFull, upNextFull} from './fullscreens.js';
+import {CLOCK_LABEL, FULL_KINDS, LINEUP_MAX, autoKicker, defaultFullDrafts, finalFull, halftimeFull, keysFull, leadersFull, lineupFull, matchupFull, statsFull, upNextFull} from './fullscreens.js';
 import {GENERAL_EVENTS, INPUT_EVENTS, ObsLink} from './obs.js';
 import {createSender} from './obs-bridge.js';
 import {cleanBreaks, createBreaks, findMedia, timeLeft} from './commercials.js';
@@ -1102,7 +1102,7 @@ for (const [kind, saved] of Object.entries(shared.get('full', {}) || {})) if (fs
 let fsKind = fsDrafts[local.get('fsKind', 'matchup')] ? local.get('fsKind', 'matchup') : 'matchup';
 let fsSize = shared.get('fsSize', 'full') === 'lower' ? 'lower' : 'full';
 // Every full-screen has a lower-third version.
-const fsLower = () => fsSize === 'lower' && LOWER_KINDS.includes(fsKind);
+const fsLower = () => fsKind === 'halftime' || (fsSize === 'lower' && LOWER_KINDS.includes(fsKind));
 const fsPhotos = new Map();
 const fsLabel = kind => FULL_KINDS.find(([k]) => k === kind)?.[1] || 'Full-screen';
 const saveFs = () => { shared.set('full', fsDrafts); local.set('fsKind', fsKind); };
@@ -1150,6 +1150,7 @@ function fsBuild() {
       return fsLower() ? {...full, mode: 'lower'} : full;
     }
     case 'final': return finalFull(draft, L());
+    case 'halftime': return halftimeFull(draft, L());
     default: return fsBuildKind(draft, ctx);
   }
 }
@@ -1205,10 +1206,12 @@ function renderFullTab(force = false) {
   const canLower = LOWER_KINDS.includes(fsKind);
   $$('#fsSize [data-size]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.size === (fsLower() ? 'lower' : 'full'))));
   byId('fsSizeLower').disabled = !canLower;
+  $$('#fsSize [data-size="full"]').forEach(b => { b.disabled = fsKind === 'halftime'; });
   byId('fsWipeWrap').hidden = fsLower();
   setText('fsTake', fsLower() ? 'Take lower third' : 'Take full-screen');
   setText('fsSizeHint', fsLower()
-    ? fsKind === 'matchup' ? 'Both teams in a panel along the bottom, for before the game or a break. It takes the scorebug\'s place while it\'s up; the scorebug comes back when you clear it.'
+    ? fsKind === 'halftime' ? 'A bigger scorebug along the bottom for halftime or a break: logos, records, names and scores, with the period and the game clock in the middle. It takes the scorebug\'s place while it\'s up; the scorebug comes back when you clear it. The score follows the scorebug.'
+    : fsKind === 'matchup' ? 'Both teams in a panel along the bottom, for before the game or a break. It takes the scorebug\'s place while it\'s up; the scorebug comes back when you clear it.'
     : 'Same information in a panel along the bottom, over the game. The scorebug stays up (the panel sits above it); the banner and stat lower thirds step aside until you clear it. Numbers are locked in when you take it; take it again to update.'
     : `The scorebug, banner and lower thirds step aside while a full-screen is up and come back when you clear it. Numbers are locked in when you take it; take it again to update.`);
   $$('#tab-full [data-for]').forEach(el => { el.hidden = !el.dataset.for.split(' ').includes(fsKind); });
@@ -1216,8 +1219,8 @@ function renderFullTab(force = false) {
   setField('fsTitle', draft.title);
   setField('fsSub', draft.subtitle);
   byId('fsKicker').placeholder = {upnext: 'Coming up next', matchup: 'Tonight', lineup: teams[fsLineupSide()].name, keys: draft.side >= 0 ? teams[draft.side].name : 'Optional',
-    stats: autoKicker(period) || 'Halftime', leaders: autoKicker(period) || 'Halftime', final: autoKicker(period) || 'Final'}[fsKind];
-  byId('fsTitle').placeholder = {matchup: 'Region 5 · Week 9', lineup: 'Starting Lineup', keys: 'Keys to the Game', stats: 'Team Stats', leaders: 'Game Leaders', upnext: '', final: 'Optional'}[fsKind];
+    stats: autoKicker(period) || 'Halftime', leaders: autoKicker(period) || 'Halftime', final: autoKicker(period) || 'Final', halftime: autoKicker(period) || 'Halftime'}[fsKind];
+  byId('fsTitle').placeholder = {matchup: 'Region 5 · Week 9', lineup: 'Starting Lineup', keys: 'Keys to the Game', stats: 'Team Stats', leaders: 'Game Leaders', upnext: '', final: 'Optional', halftime: 'Optional'}[fsKind];
 
   if (fsKind === 'upnext') {
     const lineup = gamesDoc.ready ? GL().lineup : [];
@@ -2583,6 +2586,12 @@ async function takeFinal() {
   }, `${full.kicker} score is up`);
 }
 
+// Halftime bug from the Simple view: replaces the scorebug until cleared.
+async function takeHalftime() {
+  const full = halftimeFull(fsDrafts.halftime, L());
+  await change(d => { d.full = {...full, id: uid(), showAt: serverNow(), hideAt: 0}; }, `${full.kicker} bug is up`);
+}
+
 // ── Starting lineups from the Simple view ──────────────────────────────────
 // Uses the starters picked on Setup → Full-screens → Lineup for each team.
 function lineupPicks(side) {
@@ -2632,7 +2641,8 @@ const DESK = [
   fullKindCard('stats', 'Team stats', 'Score & stats'),
   fullKindCard('leaders', 'Leaders', 'Top players'),
   fullKindCard('upnext', 'Up next', 'Next game'),
-  fullKindCard('final', 'Final score', 'Over the game video'),
+  fullKindCard('final', 'Final score', 'Full screen'),
+  fullKindCard('halftime', 'Halftime bug', 'In place of the scorebug'),
   fullKindCard('keys', 'Keys to the game', 'Three keys'),
   {id: 'ticker', title: 'Score ticker', sub: 'Other scores', nodes: () => [...byId('tab-ticker').children],
     take: () => byId('tickerToggle').click(), live: () => Boolean(tickerDoc.ready && tickerDoc.doc?.visible)},
@@ -2814,9 +2824,8 @@ function buildSimple(d) {
     </div>
     <div class="sBreak">
       <span class="label">Graphics</span>
-      <div class="row sLineups"><button type="button" data-s="lineup" data-team="0" id="sLineup0"></button><button type="button" data-s="lineup" data-team="1" id="sLineup1"></button><button type="button" data-s="final" id="sFinal" title="The final score, big, over the game video">Final score</button><button type="button" class="ghost" data-s="fullClear" id="sFullClear">Clear</button></div>
-      <span class="label sBreakLabel">Break</span>
-      <div class="sAds" id="sAds"></div>
+      <div class="row sLineups"><button type="button" data-s="lineup" data-team="0" id="sLineup0"></button><button type="button" data-s="lineup" data-team="1" id="sLineup1"></button><button type="button" data-s="halftime" id="sHalftime" title="A bigger scorebug for halftime: logos, records, scores, the period and the clock">Halftime</button><button type="button" data-s="final" id="sFinal" title="The final score, full screen">Final</button><button type="button" class="ghost" data-s="fullClear" id="sFullClear">Clear</button></div>
+      <div class="sAdGroup"><span class="label sBreakLabel">Break</span><div class="sAds" id="sAds"></div></div>
     </div>
     <div class="sBanners">
       <span class="label">Banner</span><div class="segmented sSide" id="sBannerSide" role="group" aria-label="Banner color"></div>
@@ -2900,7 +2909,7 @@ function renderBreakRow() {
   } else {
     html = '<button type="button" class="ghost" data-s="adSetup">+ Set up commercials</button>';
   }
-  if (box.dataset.html !== html) { box.dataset.html = html; box.innerHTML = html; }
+  if (box.dataset.html !== html) { box.dataset.html = html; box.innerHTML = html; fitSimple(); }
 }
 
 function tickSimple() {
@@ -2922,6 +2931,7 @@ function tickSimple() {
   const fullOn = fullUp(full, now);
   [0, 1].forEach(i => byId('sLineup' + i)?.setAttribute('aria-pressed', String(Boolean(fullOn && full.kind === 'lineup' && full.mode === 'lower' && full.side === i))));
   byId('sFinal')?.setAttribute('aria-pressed', String(Boolean((fullOn || (full && now < full.showAt)) && full.kind === 'final')));
+  byId('sHalftime')?.setAttribute('aria-pressed', String(Boolean((fullOn || (full && now < full.showAt)) && full.kind === 'halftime')));
   if (byId('sFullClear')) byId('sFullClear').disabled = !(full && (fullOn || now < full.showAt));
   const banner = L().banner;
   const up = banner && (!banner.until || now < banner.until);
@@ -2990,6 +3000,7 @@ function simpleClick(event) {
     lineup: () => takeLineupLower(i).catch(fail),
     fullClear: fsClear,
     final: () => takeFinal().catch(fail),
+    halftime: () => takeHalftime().catch(fail),
     ad: () => playBreak(Number(b.dataset.k)),
     adBack: endBreak,
     adSetup: () => { setSimple(false); setTab('style'); byId('breaksCard').scrollIntoView({block: 'start'}); },

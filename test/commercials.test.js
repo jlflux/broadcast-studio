@@ -84,7 +84,7 @@ test('Back returns early; a second commercial keeps the original scene to return
 });
 
 test('settings are cleaned and time left reads M:SS', () => {
-  assert.deepEqual(cleanBreaks({how: 'zoom', slots: [{label: 'x'.repeat(40), scene: 'S'}]}), {how: 'wipe', auto: true, slots: [{label: 'x'.repeat(24), scene: 'S'}]});
+  assert.deepEqual(cleanBreaks({how: 'zoom', slots: [{label: 'x'.repeat(40), scene: 'S'}]}), {how: 'cut', auto: true, slots: [{label: 'x'.repeat(24), scene: 'S'}]});
   assert.equal(timeLeft({cursor: 1000, duration: 75500}), '1:15');
   assert.equal(timeLeft(null), '');
 });
