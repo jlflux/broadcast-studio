@@ -19,32 +19,42 @@ import {fileStore, mysqlStore, sqlStore} from './lib/store.js';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const publicDir = path.join(root, 'public');
-const port = Number(process.env.PORT || 3000);
+// PORT is usually a number; some launchers hand over a socket path instead.
+const port = /^\d+$/.test(process.env.PORT || '') ? Number(process.env.PORT) : (process.env.PORT || 3000);
 const mysqlUrl = /^mysql:\/\//.test(process.env.DATABASE_URL || '') ? process.env.DATABASE_URL : '';
 const hosted = Boolean(mysqlUrl || process.env.DB_HOST);
 // On a web host the platform's proxy forwards to PORT, so listen everywhere.
 const host = process.env.HOST || (hosted ? '0.0.0.0' : '127.0.0.1');
 
-let store;
-if (hosted) {
-  store = await mysqlStore(mysqlUrl || {
-    host: process.env.DB_HOST, port: Number(process.env.DB_PORT || 3306),
-    user: process.env.DB_USER, password: process.env.DB_PASSWORD, database: process.env.DB_NAME,
-  });
-} else if (process.env.LOCAL_PG_URL) {
-  const {default: pg} = await import('pg');
-  const pool = new pg.Pool({connectionString: process.env.LOCAL_PG_URL});
-  store = sqlStore((text, params) => pool.query(text, params).then(result => result.rows));
-} else {
-  store = fileStore(path.join(root, 'data'));
+// No top-level await: some hosts (LiteSpeed/Passenger-style launchers) load
+// this file with require(), which can't wait. The store opens in the
+// background and each request waits for it.
+async function openStore() {
+  if (hosted) {
+    return mysqlStore(mysqlUrl || {
+      host: process.env.DB_HOST, port: Number(process.env.DB_PORT || 3306),
+      user: process.env.DB_USER, password: process.env.DB_PASSWORD, database: process.env.DB_NAME,
+    });
+  }
+  if (process.env.LOCAL_PG_URL) {
+    const {default: pg} = await import('pg');
+    const pool = new pg.Pool({connectionString: process.env.LOCAL_PG_URL});
+    return sqlStore((text, params) => pool.query(text, params).then(result => result.rows));
+  }
+  return fileStore(path.join(root, 'data'));
+}
+const storeReady = openStore();
+storeReady.catch(error => console.error('Could not open the database:', error.message));
+if (hosted && !mysqlUrl && !(process.env.DB_USER && process.env.DB_NAME)) {
+  console.error('DB_HOST is set but DB_USER / DB_PASSWORD / DB_NAME are missing: saving won\'t work until they are added.');
 }
 
 const env = {...process.env};
-if (!env.SCOREBUG_ADMIN_PASSWORD) {
-  console.error('Set SCOREBUG_ADMIN_PASSWORD (20+ characters) before starting, e.g.\n  SCOREBUG_ADMIN_PASSWORD=my-long-password-here npm run local');
-  process.exit(1);
+if (!env.SCOREBUG_ADMIN_PASSWORD || env.SCOREBUG_ADMIN_PASSWORD.length < 20) {
+  // Keep running so the page can say what's wrong instead of the host showing a 503.
+  console.error('Set SCOREBUG_ADMIN_PASSWORD (20+ characters), e.g.\n  SCOREBUG_ADMIN_PASSWORD=my-long-password-here npm run local');
 }
-const routes = Object.fromEntries(['doc', 'overlay', 'session', 'feed', 'fans', 'img'].map(route => [route, handler(route, env, () => store)]));
+const routes = Object.fromEntries(['doc', 'overlay', 'session', 'feed', 'fans', 'img'].map(route => [route, handler(route, env, () => storeReady)]));
 const rewrites = {'/': '/control.html', '/control': '/control.html', '/overlay': '/overlay.html', '/stats': '/stats.html', '/gamecast': '/gamecast.html', '/spotting': '/spotting.html', '/scoresheet': '/scoresheet.html', '/login': '/login.html'};
 const types = {'.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css',
   '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.json': 'application/json', '.txt': 'text/plain'};
@@ -82,6 +92,6 @@ http.createServer(async (request, response) => {
     response.writeHead(error.code === 'ENOENT' || error.code === 'EISDIR' ? 404 : 500);
     response.end();
   }
-}).listen(port, host, () => {
+}).listen(...(typeof port === 'number' ? [port, host] : [port]), () => {
   console.log(`Studio running:\n  Control panel  http://localhost:${port}/control\n  Stat keeper    http://localhost:${port}/stats\n  Gamecast       http://localhost:${port}/gamecast\n  Spotting       http://localhost:${port}/spotting\n  Scoresheet     http://localhost:${port}/scoresheet\n  Fan page       (link in Setup → Fan page)`);
 });

@@ -80,7 +80,7 @@ If the free plan's monthly allowance is ever used up, Neon suspends the database
 A flat monthly plan with no usage billing. Hostinger's Business web hosting and every Cloud plan run Node apps.
 
 1. **Database.** In Hostinger, open Databases → Management and create a MySQL database. Note the database name, user and password (they look like `u123456789_studio`).
-2. **App.** Websites → Add website → Web App (Node.js). Connect this GitHub repository, branch `main`. Framework preset **Other**, Node **22.x**, package manager **npm**, no build command, entry file **`server.js`**.
+2. **App.** Websites → Add website → Web App (Node.js). Connect this GitHub repository, branch `main`. Framework preset **Other**, Node **22.x**, package manager **npm**, no build command, entry file **`server.js`** (if the site shows 503 Service Unavailable, try **`server.cjs`**, which starts the same server for launchers that only load CommonJS).
 3. **Environment variables** (during setup, or later from the app's sidebar, then restart):
    - `SCOREBUG_ADMIN_PASSWORD`: 20 or more characters; it's the control-panel login.
    - `DB_HOST` = `127.0.0.1`, `DB_PORT` = `3306`, `DB_USER`, `DB_PASSWORD`, `DB_NAME` from step 1.
