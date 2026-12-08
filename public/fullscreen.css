@@ -283,14 +283,16 @@
 
 
 /* ── Halftime bug: the Up next panel with scores, in place of the scorebug. ── */
-.halftime .lmPanel{width:1640px}
-.halftime .lmRow{grid-template-columns:minmax(0,1fr) 280px minmax(0,1fr)}
-.hbTeam{gap:20px;padding:0 26px}
-.hbScore{margin-left:auto;padding-left:10px;font-size:92px;font-weight:800;line-height:1;text-shadow:0 3px 12px #0008;letter-spacing:-.01em}
-.hbScore.wide{font-size:76px}
+/* Narrow enough to clear a sponsor box in either bottom corner (about 320px). */
+.halftime .lmPanel{width:1260px}
+.halftime .lmRow{grid-template-columns:minmax(0,1fr) 228px minmax(0,1fr)}
+.halftime .lmLogo{width:86px;height:86px;padding:10px}
+.hbTeam{gap:16px;padding:0 20px}
+.hbScore{margin-left:auto;padding-left:10px;font-size:84px;font-weight:800;line-height:1;text-shadow:0 3px 12px #0008;letter-spacing:-.01em}
+.hbScore.wide{font-size:68px}
 .hbTeam.right .hbScore{margin-left:0;margin-right:auto;padding:0 10px 0 0}
 .hbTeam .lmText{flex:1 1 0;min-width:0}
 .hbCenter{gap:6px}
-.hbLabel{font-size:40px;font-weight:800;line-height:1;text-transform:uppercase;letter-spacing:.06em;color:var(--studio);white-space:nowrap;overflow:hidden;max-width:100%}
-.hbClock{font-size:40px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums;padding:3px 16px;border-radius:999px;background:#0007;border:2px solid #ffffff26}
+.hbLabel{font-size:36px;font-weight:800;line-height:1;text-transform:uppercase;letter-spacing:.06em;color:var(--studio);white-space:nowrap;overflow:hidden;max-width:100%}
+.hbClock{font-size:36px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums;padding:3px 16px;border-radius:999px;background:#0007;border:2px solid #ffffff26}
 .hbClock:empty{display:none}

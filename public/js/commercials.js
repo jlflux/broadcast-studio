@@ -1,5 +1,7 @@
 // Commercials: switch OBS to a scene, play the video in it from the top, and
 // go back to the scene that was live when the video ends (or on Back).
+// Commercials can be lined up: tap others while one plays (or Play all) and
+// each one follows the last straight from scene to scene, then back to the game.
 //
 // The scene switch itself is passed in (goTo), so the control panel can do it
 // under a wipe, with OBS's Fade, or as a cut. This module only talks to OBS
@@ -74,6 +76,8 @@ export function createBreaks(obs, {getSettings, goTo, onChange = () => {}, onErr
       if (state.seenPlaying && DONE.includes(status.mediaState)) {
         state.phase = 'ended';
         emit();
+        const next = state.queue.shift();
+        if (next !== undefined) { play(next).catch(error => { onError(error); back(); }); return; }
         if (getSettings().auto) { back(); return; }
       } else if (!state.seenPlaying && Date.now() - state.startedAt > startTimeoutMs && !state.stuck) {
         state.stuck = true;
@@ -100,7 +104,8 @@ export function createBreaks(obs, {getSettings, goTo, onChange = () => {}, onErr
     if (state && state.media !== media) obs.request('TriggerMediaInputAction', {inputName: state.media, mediaAction: ACTION('STOP')}).catch(() => {});
     stopPolling();
     const id = ++run;
-    state = {index, label: slot.label || slot.scene, scene: slot.scene, media, returnTo, phase: 'starting', seenPlaying: false, cursor: 0, duration: 0, startedAt: Date.now(), stuck: false};
+    const queue = (state?.queue || []).filter(k => k !== index);
+    state = {index, queue, label: slot.label || slot.scene, scene: slot.scene, media, returnTo, phase: 'starting', seenPlaying: false, cursor: 0, duration: 0, startedAt: Date.now(), stuck: false};
     emit();
     try {
       if (returnTo === slot.scene) {
@@ -136,10 +141,38 @@ export function createBreaks(obs, {getSettings, goTo, onChange = () => {}, onErr
     }
   }
 
+  // A tap on a commercial: plays it if nothing is on; while a break is on,
+  // lines it up to follow (or takes it back out of the line).
+  async function tap(index) {
+    if (!state) return play(index);
+    if (state.phase === 'returning' || index === state.index) return;
+    const at = state.queue.indexOf(index);
+    if (at >= 0) state.queue.splice(at, 1);
+    else if (getSettings().slots[index]?.scene) state.queue.push(index);
+    emit();
+  }
+
+  // Every commercial with a scene, in order.
+  async function playAll() {
+    const ready = getSettings().slots.map((slot, k) => (slot.scene ? k : -1)).filter(k => k >= 0);
+    if (!ready.length) throw new Error('Pick an OBS scene for a commercial in Setup.');
+    if (state) { ready.forEach(k => { if (k !== state.index && !state.queue.includes(k)) state.queue.push(k); }); emit(); return; }
+    await play(ready[0]);
+    if (state) { state.queue = ready.slice(1); emit(); }
+  }
+
+  // Cut the one playing short and go to the next in line.
+  async function skip() {
+    if (!state || state.phase !== 'playing' && state.phase !== 'ended') return;
+    const next = state.queue.shift();
+    if (next === undefined) return back();
+    return play(next);
+  }
+
   // OBS dropped: forget the break (the scenes stay where they are).
   function reset() { run++; stopPolling(); if (state) { state = null; emit(); } }
 
-  return {play, back, reset, get state() { return state && {...state}; }};
+  return {play, tap, playAll, skip, back, reset, get state() { return state && {...state, queue: [...state.queue]}; }};
 }
 
 export function timeLeft(state) {
