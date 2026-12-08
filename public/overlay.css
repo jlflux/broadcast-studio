@@ -78,6 +78,21 @@ html,body{width:100%;height:100%;margin:0;overflow:hidden;background:transparent
 .broadcast .aux{font-size:30px;height:48px;min-width:52px}
 .broadcast .nosit .period{font-size:34px}
 .broadcast .nosit .clock{font-size:50px}
+/* Game clock off the bug: the period grows into its place. */
+.bug.broadcast.noclock .period{font-size:46px;border-right:0;padding-right:0}
+.bug.broadcast.noclock .center:not(.noaux) .period{border-right:3px solid #ffffff88;padding-right:12px}
+.bug.corner.noclock .foot .period{font-size:28px}
+.bug.ribbon.noclock .period{font-size:36px;color:#fff;line-height:1}
+.bug.ribbon.noclock .center:not(.nosit) .period{font-size:30px}
+.bug.badge.noclock .timing,.bug.badge.noclock .center.noaux .timing{grid-template-areas:"period" "aux";grid-template-columns:1fr;justify-items:center}
+.bug.badge.noclock .period{font-size:34px;color:#fff;text-align:center;padding-left:0}
+.bug.badge.noclock.longperiod .period{font-size:24px}
+.bug.badge.noclock .center:not(.nosit) .period{font-size:22px}
+.bug.prime.noclock .row2{flex-direction:column;gap:4px}
+.bug.prime.noclock .period{font-size:40px;letter-spacing:.06em;font-weight:800}
+.bug.prime.noclock.longperiod .period{font-size:26px;letter-spacing:.04em}
+.bug.prime.noclock .center:not(.nosit) .period{font-size:24px}
+.bug.rail.noclock .period{font-size:32px;opacity:1}
 /* Possession arrows (both layouts that use them): inside the dark clock area,
    pushed to its edges and pointing at the team. */
 .broadcast .parrow,.ribbon .parrow{flex:0 0 auto;width:0;height:0;border-top:13px solid transparent;border-bottom:13px solid transparent;opacity:0;transition:opacity .25s}

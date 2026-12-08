@@ -393,6 +393,11 @@ body.simpleView{font-size:13px}
 .sAds button{flex:none;font-size:13px;padding:0 9px;max-width:170px;overflow:hidden;text-overflow:ellipsis}
 .sAdNow{flex:1;min-width:0;font:700 14px/1.1 "Barlow Condensed",sans-serif;text-transform:uppercase;letter-spacing:.03em;color:#ffb4b6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sAdNow b{color:#fff}.sAdNow em{font-style:normal;color:var(--amber);margin-left:4px}
+.sAds .sAdOn{max-width:none;opacity:1;color:#fff;background:#b3121c;border-color:#e0313b}
+.sAds .sAdOn em{font-style:normal;color:#ffd27a;margin-left:4px}
+.sAds .sAdQueued{border-color:var(--amber);color:#fff}
+.sAds button i{font-style:normal;display:inline-grid;place-items:center;min-width:16px;height:16px;margin-right:5px;border-radius:8px;background:var(--amber);color:#111;font-size:11px}
+.sAds .sAdAll{color:var(--amber)}
 /* Break buttons sit beside the graphics when they fit, else on their own line. */
 .sAdGroup{display:flex;align-items:center;gap:6px;flex:1 1 240px;min-width:0}
 .sLand .sAds{flex:1 1 auto;overflow-x:auto;scrollbar-width:thin}

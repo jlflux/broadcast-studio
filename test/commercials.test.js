@@ -88,3 +88,37 @@ test('settings are cleaned and time left reads M:SS', () => {
   assert.equal(timeLeft({cursor: 1000, duration: 75500}), '1:15');
   assert.equal(timeLeft(null), '');
 });
+
+test('lined-up commercials play one after another, scene to scene, then back to the game', async () => {
+  const obs = fakeObs({items: {Ad1: [{sourceName: 'A', inputKind: 'ffmpeg_source'}], Ad2: [{sourceName: 'B', inputKind: 'ffmpeg_source'}], Ad3: [{sourceName: 'C', inputKind: 'ffmpeg_source'}]}});
+  const moves = [];
+  const breaks = createBreaks(obs, {
+    getSettings: () => ({how: 'cut', auto: true, slots: [{label: 'One', scene: 'Ad1'}, {label: 'Two', scene: 'Ad2'}, {label: 'Three', scene: 'Ad3'}]}),
+    goTo: async (scene, how, after) => { moves.push(scene); obs.current = scene; await after?.(); }, pollMs: 5,
+  });
+  await breaks.tap(0);
+  await breaks.tap(2);
+  await breaks.tap(1);
+  await breaks.tap(2); // taken back out
+  await breaks.tap(2);
+  assert.deepEqual(breaks.state.queue, [1, 2]);
+  await wait(250);
+  assert.deepEqual(moves, ['Ad1', 'Ad2', 'Ad3', 'Game']);
+  assert.equal(breaks.state, null);
+});
+
+test('Play all lines up every commercial; Skip jumps to the next', async () => {
+  const obs = fakeObs({items: {Ad1: [{sourceName: 'A', inputKind: 'ffmpeg_source'}], Ad2: [{sourceName: 'B', inputKind: 'ffmpeg_source'}]}});
+  const moves = [];
+  const breaks = createBreaks(obs, {
+    getSettings: () => ({how: 'cut', auto: false, slots: [{label: '', scene: 'Ad1'}, {label: '', scene: ''}, {label: '', scene: 'Ad2'}]}),
+    goTo: async (scene, how, after) => { moves.push(scene); obs.current = scene; await after?.(); }, pollMs: 1000,
+  });
+  await breaks.playAll();
+  assert.deepEqual(breaks.state.queue, [2]);
+  await breaks.skip();
+  assert.equal(breaks.state.index, 2);
+  await breaks.skip(); // nothing left: back to the game
+  assert.deepEqual(moves, ['Ad1', 'Ad2', 'Game']);
+  assert.equal(breaks.state, null);
+});

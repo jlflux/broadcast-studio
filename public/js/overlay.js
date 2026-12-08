@@ -238,6 +238,9 @@ function paintBug() {
   const auxColor = sport === 'basketball' ? style.shotColor || '#aeb8c6' : possession >= 0 ? teams[possession].color : '#ffffff44';
   byId('aux').style.setProperty('--aux', auxColor);
   byId('clock').hidden = !game.showClock;
+  // Game clock off the bug: the period takes its place, big.
+  bug.classList.toggle('noclock', !game.showClock);
+  bug.classList.toggle('longperiod', String(game.period).length > 4);
 
   // A bottom-bar ticker sits under the bug and lower thirds, so lift them.
   const tickerBar = tickerDoc?.visible && tickerDoc.layout !== 'corner';

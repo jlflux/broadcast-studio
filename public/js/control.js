@@ -345,6 +345,7 @@ function nextPeriod() {
     const ms = periodMs(d, d.sport, g.period);
     g.game = {ms, end: 0};
     g.status = '';
+    g.showClock = true;
     if (d.sport === 'football') {
       if (g.period === '3rd') g.timeouts = [d.settings.football.timeouts, d.settings.football.timeouts];
       if (/OT/.test(g.period)) { g.showClock = false; g.down = 1; g.distance = '10'; }
@@ -2500,7 +2501,7 @@ var breaks = createBreaks(obs, {
   onError: fail,
 });
 var breaksReady = true;
-const playBreak = index => breaks.play(index).catch(fail);
+const playBreak = index => breaks.tap(index).catch(fail);
 const endBreak = () => breaks.back().catch(fail);
 
 function sceneOptions(selected) {
@@ -2813,9 +2814,9 @@ function buildSimple(d) {
     <div class="sBody ${sport}">
       ${team(0)}
       <div class="sMid">
-        <div class="sClock sGameClock"><span class="label">Game</span><div class="readWrap"><output class="readout sEdit" id="sGame" data-edit="game" title="Tap to type the time"></output>${nudge('game')}</div><button type="button" class="big primary" data-s="gameGo" id="sGameGo">Start</button></div>
+        <div class="sClock sGameClock"><div class="sAuxHead"><span class="label">Game</span><label class="sOnBug" title="Show the game clock on the scorebug. Off, the period shows big in its place. The next period turns it back on."><input type="checkbox" id="sShowClock" data-s="showClock"> On bug</label></div><div class="readWrap"><output class="readout sEdit" id="sGame" data-edit="game" title="Tap to type the time"></output>${nudge('game')}</div><button type="button" class="big primary" data-s="gameGo" id="sGameGo">Start</button></div>
         <div class="sClock sAuxClock"><div class="sAuxHead"><span class="label">${hoops ? 'Shot' : 'Play'}</span><label class="sOnBug" title="Show the ${hoops ? 'shot' : 'play'} clock on the scorebug. Off stays off even while ScoreSight sends readings; the next period or a reset turns it back on."><input type="checkbox" id="sAuxOn" data-s="auxOn"> On bug</label></div><div class="readWrap"><output class="readout sEdit" id="sAux" data-edit="aux" title="Tap to type seconds"></output>${nudge('aux')}</div><div class="sAuxBtns">${auxButtons}</div></div>
-        <div class="sDeskOnly sClockMore"><button type="button" data-s="gameReset" title="Reset the game clock to a full period">Reset clock</button><label class="check"><input type="checkbox" id="sShowClock" data-s="showClock"> Game clock on bug</label>${hoops ? '<label class="check"><input type="checkbox" id="sLinkAux" data-s="linkAux"> Shot clock stops with game clock</label>' : ''}</div>
+        <div class="sDeskOnly sClockMore"><button type="button" data-s="gameReset" title="Reset the game clock to a full period">Reset clock</button>${hoops ? '<label class="check"><input type="checkbox" id="sLinkAux" data-s="linkAux"> Shot clock stops with game clock</label>' : ''}</div>
         ${hoops ? '<div class="sPossRow"><span class="label">Poss.</span><div class="segmented" id="sPoss" role="group" aria-label="Possession"></div></div>' : ''}
         ${football}
         <div class="sStatus"><span class="label">Status</span><div class="row" id="sStatus"></div></div>
@@ -2865,6 +2866,7 @@ function renderSimple() {
   else [0, 1].forEach(i => byId('sBall' + i).setAttribute('aria-pressed', String(g.possession === i)));
   byId('sAuxOn').checked = g.showAux && !g.auxOff;
   byId('sShowClock').checked = g.showClock !== false;
+  byId('sGame').closest('.sClock').classList.toggle('offBug', g.showClock === false);
   if (byId('sLinkAux')) byId('sLinkAux').checked = byId('linkAux').checked;
   byId('sAux').closest('.sClock').classList.toggle('offBug', !(g.showAux && !g.auxOff));
   if (!hoops) {
@@ -2899,13 +2901,24 @@ function renderBreakRow() {
   const box = byId('sAds');
   if (!box || !simpleShown()) return;
   let html;
-  if (breakState) {
-    const left = timeLeft(breakState);
-    const word = {starting: 'Going to', returning: 'Back to the game…', ended: 'Ended:'}[breakState.phase];
-    html = `<span class="sAdNow">${breakState.phase === 'returning' ? esc(word) : `▶ ${word ? esc(word) + ' ' : ''}<b>${esc(breakState.label)}</b>${left && breakState.phase === 'playing' ? ` <em>${left}</em>` : ''}`}</span>`
-      + `<button type="button" class="primary" data-s="adBack"${breakState.phase === 'playing' || breakState.phase === 'ended' ? '' : ' disabled'}>↩ Back to game</button>`;
+  const adName = (slot, k) => esc(slot.label || slot.scene || `Commercial ${k + 1}`);
+  if (breakState?.phase === 'returning') {
+    html = '<span class="sAdNow">Back to the game…</span>';
+  } else if (breakState) {
+    // While one plays, the others line up to follow it: tap to add, tap again to take out.
+    const left = breakState.phase === 'playing' ? timeLeft(breakState) : '';
+    const live = breakState.phase === 'playing' || breakState.phase === 'ended';
+    html = breakSettings.slots.map((slot, k) => {
+      if (k === breakState.index) return `<button type="button" class="sAdOn" aria-pressed="true" disabled>▶ ${adName(slot, k)}${left ? ` <em>${left}</em>` : ''}</button>`;
+      const at = breakState.queue.indexOf(k);
+      return `<button type="button" data-s="ad" data-k="${k}"${at >= 0 ? ' class="sAdQueued" title="Lined up: tap to take it out"' : ' title="Line it up to play next"'}${slot.scene ? '' : ' disabled'}>${at >= 0 ? `<i>${at + 1}</i>` : '+ '}${adName(slot, k)}</button>`;
+    }).join('')
+      + (breakState.queue.length ? `<button type="button" data-s="adSkip"${live ? '' : ' disabled'} title="Cut this one short and play the next">Next ⏭</button>` : '')
+      + `<button type="button" class="primary" data-s="adBack"${live ? '' : ' disabled'}>↩ Back to game</button>`;
   } else if (breakSettings.slots.length) {
-    html = breakSettings.slots.map((slot, k) => `<button type="button" data-s="ad" data-k="${k}"${slot.scene ? '' : ' disabled title="Pick its scene in Setup ⚙ → Style → Commercials"'}>${esc(slot.label || slot.scene || `Commercial ${k + 1}`)}</button>`).join('');
+    const ready = breakSettings.slots.filter(slot => slot.scene).length;
+    html = (ready > 1 ? '<button type="button" class="sAdAll" data-s="adAll" title="Play every commercial in a row, then back to the game">▶ Play all</button>' : '')
+      + breakSettings.slots.map((slot, k) => `<button type="button" data-s="ad" data-k="${k}"${slot.scene ? '' : ' disabled title="Pick its scene in Setup ⚙ → Style → Commercials"'}>${adName(slot, k)}</button>`).join('');
   } else {
     html = '<button type="button" class="ghost" data-s="adSetup">+ Set up commercials</button>';
   }
@@ -3003,6 +3016,8 @@ function simpleClick(event) {
     halftime: () => takeHalftime().catch(fail),
     ad: () => playBreak(Number(b.dataset.k)),
     adBack: endBreak,
+    adAll: () => breaks.playAll().catch(fail),
+    adSkip: () => breaks.skip().catch(fail),
     adSetup: () => { setSimple(false); setTab('style'); byId('breaksCard').scrollIntoView({block: 'start'}); },
     quick: () => showBanner(b.dataset.text, simpleBannerSide),
     saved: () => { const banner = savedBanners()[Number(b.dataset.k)]; if (banner) showBanner(banner.text, simpleBannerSide, {...bannerLook(banner), image: banner.image || '', seconds: Number.isFinite(banner.seconds) ? banner.seconds : undefined}); },
