@@ -19,6 +19,7 @@ import {GENERAL_EVENTS, INPUT_EVENTS, ObsLink} from './obs.js';
 import {createSender} from './obs-bridge.js';
 import {cleanBreaks, createBreaks, findMedia, timeLeft} from './commercials.js';
 import {exportAll, importAll} from './local-store.js';
+import {notePlays, snapshot as playSnapshot} from './plays.js';
 
 // ── Documents ───────────────────────────────────────────────────────────────
 const liveDoc = new Doc('live', {onChange: () => { render(); publishObs(); }, interval: 800});
@@ -34,8 +35,10 @@ let feedKey = '';
 let fanKey = '';
 
 const fail = error => toast(error.message || String(error), 'error');
+// Every change also writes the basketball play-by-play (score, fouls, timeouts,
+// period) for the gamecast.
 function change(fn, message) {
-  return liveDoc.commit(fn).then(ok => { if (ok && message) toast(message); return ok; }).catch(error => { fail(error); return false; });
+  return liveDoc.commit(d => { const before = playSnapshot(d); const result = fn(d); if (result !== false) notePlays(before, d, serverNow()); return result; }).then(ok => { if (ok && message) toast(message); return ok; }).catch(error => { fail(error); return false; });
 }
 const changeGame = fn => change(d => fn(d.games[d.sport], d));
 const local = {
@@ -2825,7 +2828,7 @@ function buildSimple(d) {
     </div>
     <div class="sBreak">
       <span class="label">Graphics</span>
-      <div class="row sLineups"><button type="button" data-s="lineup" data-team="0" id="sLineup0"></button><button type="button" data-s="lineup" data-team="1" id="sLineup1"></button><button type="button" data-s="halftime" id="sHalftime" title="A bigger scorebug for halftime: logos, records, scores, the period and the clock">Halftime</button><button type="button" data-s="final" id="sFinal" title="The final score, full screen">Final</button><button type="button" class="ghost" data-s="fullClear" id="sFullClear">Clear</button></div>
+      <div class="row sLineups"><button type="button" data-s="lineup" data-team="0" id="sLineup0"></button><button type="button" data-s="lineup" data-team="1" id="sLineup1"></button><button type="button" data-s="halftime" id="sHalftime" title="A bigger scorebug for halftime: logos, records, scores, the period and the clock">Halftime</button><button type="button" data-s="final" id="sFinal" title="The final score, full screen">Final</button>${hoops ? '<button type="button" data-s="gamecast" id="sGamecast" title="No camera? A full-screen gamecast behind the scorebug: a court that animates each basket, play-by-play, line score. It runs off your score, foul and timeout taps.">Gamecast</button>' : ''}<button type="button" class="ghost" data-s="fullClear" id="sFullClear">Clear</button></div>
       <div class="sAdGroup"><span class="label sBreakLabel">Break</span><div class="sAds" id="sAds"></div></div>
     </div>
     <div class="sBanners">
@@ -2944,6 +2947,7 @@ function tickSimple() {
   const fullOn = fullUp(full, now);
   [0, 1].forEach(i => byId('sLineup' + i)?.setAttribute('aria-pressed', String(Boolean(fullOn && full.kind === 'lineup' && full.mode === 'lower' && full.side === i))));
   byId('sFinal')?.setAttribute('aria-pressed', String(Boolean((fullOn || (full && now < full.showAt)) && full.kind === 'final')));
+  byId('sGamecast')?.setAttribute('aria-pressed', String(L().gamecast?.on === true));
   byId('sHalftime')?.setAttribute('aria-pressed', String(Boolean((fullOn || (full && now < full.showAt)) && full.kind === 'halftime')));
   if (byId('sFullClear')) byId('sFullClear').disabled = !(full && (fullOn || now < full.showAt));
   const banner = L().banner;
@@ -3014,6 +3018,7 @@ function simpleClick(event) {
     fullClear: fsClear,
     final: () => takeFinal().catch(fail),
     halftime: () => takeHalftime().catch(fail),
+    gamecast: () => { const on = !(L().gamecast?.on === true); change(d => { d.gamecast = {on}; }, on ? 'Gamecast is on' : 'Gamecast is off'); },
     ad: () => playBreak(Number(b.dataset.k)),
     adBack: endBreak,
     adAll: () => breaks.playAll().catch(fail),

@@ -1,0 +1,118 @@
+/* Basketball gamecast (public/js/gamecast-layer.js): a full screen behind the
+   scorebug. The bottom 160px stay clear for the scorebug (the top 160px when
+   the scorebug sits at the top). */
+#gamecast{position:absolute;inset:0;overflow:hidden;color:#fff;
+  background:radial-gradient(1100px 620px at 32% 42%,color-mix(in srgb,var(--dark) 70%,#2c3b5c 30%),transparent 70%),
+    radial-gradient(800px 600px at 86% 30%,color-mix(in srgb,var(--dark) 80%,#3a2a4a 20%),transparent 70%),
+    linear-gradient(180deg,var(--dark2),var(--dark) 45%,var(--dark2));animation:gcIn .5s ease-out both}
+@keyframes gcIn{from{opacity:0}to{opacity:1}}
+#gamecast::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(115deg,#ffffff05 0 2px,transparent 2px 22px);pointer-events:none}
+.gcInner{position:absolute;left:0;top:0;width:1920px;height:920px}
+#gamecast.bugTop .gcInner{top:160px}
+
+.gcHead{position:absolute;left:64px;top:36px;right:64px;height:56px;display:flex;align-items:center;gap:14px}
+.gcLive{width:16px;height:16px;border-radius:50%;background:#ff3b30;box-shadow:0 0 0 0 #ff3b3088;animation:gcPulse 1.6s ease-out infinite}
+@keyframes gcPulse{0%{box-shadow:0 0 0 0 #ff3b3099}100%{box-shadow:0 0 0 16px #ff3b3000}}
+.gcTag{font-size:30px;font-weight:800;letter-spacing:.14em;text-transform:uppercase}
+.gcTitle{margin-left:auto;font-size:30px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--studio)}
+
+.gcLogo{display:grid;place-items:center;flex:none}
+.gcLogo img{max-width:100%;max-height:100%;object-fit:contain;filter:drop-shadow(0 3px 8px #0008)}
+.gcLogo img.backed{background:#fff;border-radius:50%;padding:8%}
+.gcShort{font-weight:800}
+
+/* Court */
+.gcCourtCard{position:absolute;left:64px;top:116px;width:1200px;height:680px;border-radius:22px;overflow:hidden;
+  background:linear-gradient(180deg,#ffffff0d,#ffffff03);box-shadow:inset 0 0 0 1px #ffffff1a,0 24px 60px #0007}
+.gcTilt{position:absolute;inset:0;display:flex;justify-content:center;align-items:flex-start;padding-top:26px;perspective:1900px}
+.gcCourtSvg{width:1060px;transform:rotateX(24deg);transform-origin:50% 0;filter:drop-shadow(0 26px 30px #000a);overflow:visible}
+.gcLane{transition:opacity .4s}
+.gcLane.glow{animation:gcGlow 1.6s ease-out}
+@keyframes gcGlow{0%{opacity:1;filter:brightness(1.8)}100%{opacity:.85;filter:none}}
+.gcRim.hit{animation:gcRim .6s ease-out}
+@keyframes gcRim{0%{stroke:#fff;stroke-width:8}100%{stroke:#ff6a1a;stroke-width:4}}
+.gcBall{fill:#f07a1c;stroke:#7a3405;stroke-width:2}
+.gcSpot{fill:none;stroke-width:3;stroke-dasharray:6 5;opacity:.9}
+.gcSpot.t0{stroke:var(--l-acc)}.gcSpot.t1{stroke:var(--r-acc)}
+.gcSwish{fill:none;stroke-width:6;animation:gcSwish .9s ease-out forwards}
+.gcSwish.t0{stroke:var(--l-acc)}.gcSwish.t1{stroke:var(--r-acc)}
+@keyframes gcSwish{0%{r:10;opacity:1}100%{r:90;opacity:0}}
+
+/* Halftime / final / pregame over the court */
+.gcState{position:absolute;inset:0;display:grid;place-items:center;background:#0008;backdrop-filter:blur(2px)}
+.gcState[hidden]{display:none}
+.gcStateBox{text-align:center;text-transform:uppercase}
+.gcStateWord{font-size:150px;font-weight:800;line-height:.9;letter-spacing:.06em;text-shadow:0 8px 30px #000c}
+.gcStateSub{margin-top:14px;font-size:40px;font-weight:700;letter-spacing:.1em;color:var(--studio)}
+
+/* What just happened, over the court */
+.gcCall{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none}
+.gcCallCard{display:flex;align-items:center;gap:26px;padding:22px 40px 22px 26px;border-radius:18px;text-transform:uppercase;
+  box-shadow:0 20px 50px #000b;animation:gcCall 2.6s cubic-bezier(.2,.9,.2,1) both}
+.gcCallCard.t0{background:linear-gradient(100deg,var(--l),var(--l-dark));color:var(--l-ink)}
+.gcCallCard.t1{background:linear-gradient(100deg,var(--r),var(--r-dark));color:var(--r-ink)}
+.gcCallCard.note{background:linear-gradient(100deg,#1b2433,#0d131d);color:#fff;border:2px solid #ffffff26}
+.gcCallCard.score{transform-origin:center}
+@keyframes gcCall{0%{opacity:0;transform:scale(.7) translateY(30px)}12%{opacity:1;transform:scale(1.04)}20%{transform:scale(1)}85%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(.96) translateY(-14px)}}
+.gcCallLogo{width:120px;height:120px;font-size:46px}
+.gcCallLogo.small{width:76px;height:76px;font-size:28px}
+.gcCallText{display:flex;flex-direction:column;gap:2px}
+.gcCallKind{font-size:66px;font-weight:800;line-height:1;letter-spacing:.03em}
+.gcCallCard.note .gcCallKind{font-size:54px;color:var(--studio)}
+.gcCallTeam{font-size:32px;font-weight:700;letter-spacing:.08em;opacity:.9}
+.gcCallPts{margin-left:18px;font-size:120px;font-weight:800;line-height:.85;text-shadow:0 6px 20px #0006}
+
+/* Play-by-play */
+.gcFeed{position:absolute;left:1296px;top:116px;width:560px;height:680px;border-radius:22px;overflow:hidden;
+  background:linear-gradient(180deg,#0b111bf2,#070b12f2);box-shadow:inset 0 0 0 1px #ffffff1a,0 24px 60px #0007}
+.gcPanelHead{height:58px;display:flex;align-items:center;padding:0 26px;font-size:26px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;
+  color:var(--studio);border-bottom:2px solid #ffffff14;background:#ffffff08}
+.gcList{list-style:none;margin:0;padding:0}
+.gcPlay{position:relative;display:flex;align-items:center;gap:16px;height:103px;padding:0 22px 0 26px;border-bottom:1px solid #ffffff12}
+.gcPlay::before{content:"";position:absolute;left:0;top:0;bottom:0;width:8px;background:#ffffff30}
+.gcPlay.t0::before{background:var(--l)}.gcPlay.t1::before{background:var(--r)}
+.gcPlay.k-pts.t0{background:linear-gradient(90deg,color-mix(in srgb,var(--l) 26%,transparent),transparent 70%)}
+.gcPlay.k-pts.t1{background:linear-gradient(90deg,color-mix(in srgb,var(--r) 26%,transparent),transparent 70%)}
+.gcPlay.k-per{background:#ffffff0a}
+.gcPlay.fresh{animation:gcNew .7s cubic-bezier(.2,.9,.2,1) both}
+@keyframes gcNew{from{opacity:0;transform:translateX(60px)}to{opacity:1;transform:none}}
+.gcPlayLogo{width:56px;height:56px;font-size:22px}
+.gcPlayIcon{width:56px;height:56px;display:grid;place-items:center;font-size:34px;color:var(--studio)}
+.gcPlayBody{flex:1;min-width:0}
+.gcPlayHead{font-size:32px;font-weight:800;line-height:1.05;text-transform:uppercase;letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gcPlay.k-per .gcPlayHead{color:var(--studio)}
+.gcPlayText{font-size:22px;font-weight:600;color:#c3ccd9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:.03em}
+.gcPlaySide{text-align:right;flex:none}
+.gcPlayScore{font-size:32px;font-weight:800;font-variant-numeric:tabular-nums;color:#c3ccd9}
+.gcPlayScore .hot{color:#fff}
+.gcPlayScore .dash{margin:0 4px;opacity:.6}
+.gcPlayTime{font-size:18px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#8d99ab}
+.gcEmpty{padding:40px 30px;font-size:26px;color:#8d99ab;text-align:center}
+
+/* Line score and made baskets, under the court */
+.gcLine,.gcMade{position:absolute;top:812px;height:92px;border-radius:16px;overflow:hidden;background:linear-gradient(180deg,#0b111bf2,#070b12f2);box-shadow:inset 0 0 0 1px #ffffff1a,0 16px 40px #0006}
+.gcLine{left:64px;width:700px}
+.gcMade{left:784px;width:1072px}
+.gcLineTable{width:100%;height:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;text-transform:uppercase}
+.gcLineTable th{height:24px;font-size:16px;font-weight:700;letter-spacing:.12em;color:#8d99ab;background:#ffffff08}
+.gcLineTable td{height:33px;padding:0;font-size:28px;line-height:33px;font-weight:700;text-align:center;color:#d9e0ea}
+.gcLineTable .now{color:var(--studio)}
+.gcLineTable .tot{width:86px;font-size:34px;font-weight:800;color:#fff;background:#ffffff0d}
+.gcLineTable th.tot{font-size:16px;color:#8d99ab}
+.gcLineTeam,.gcLineTeamHead{width:210px;text-align:left !important;padding-left:18px}
+.gcLineTeam{font-size:26px !important;letter-spacing:.04em;white-space:nowrap}
+.gcLineTeam span{vertical-align:middle}
+.gcLineTeam i{display:inline-block;vertical-align:middle;margin-right:10px}
+.gcLineTeam i,.gcMadeTeam i{width:10px;height:22px;border-radius:3px;flex:none}
+tr.t0 .gcLineTeam i,.gcMadeTeam.t0 i{background:var(--l)}tr.t1 .gcLineTeam i,.gcMadeTeam.t1 i{background:var(--r)}
+.gcMadeInner{display:flex;height:100%}
+.gcMadeHead{width:330px;display:flex;flex-direction:column;justify-content:center;gap:4px;padding:0 22px;border-right:1px solid #ffffff14;text-transform:uppercase}
+.gcMadeHead span:first-child{font-size:16px;font-weight:700;letter-spacing:.14em;color:#8d99ab}
+.gcRun{font-size:30px;font-weight:800;letter-spacing:.04em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gcRun.t0{color:color-mix(in srgb,var(--l) 55%,#fff 45%)}.gcRun.t1{color:color-mix(in srgb,var(--r) 55%,#fff 45%)}
+.gcMadeGrid{flex:1;display:grid;grid-template-columns:200px repeat(4,1fr);grid-template-rows:24px 1fr 1fr;align-items:center;text-align:center;font-variant-numeric:tabular-nums;text-transform:uppercase}
+.gcMadeGrid b{height:24px;line-height:24px;font-size:16px;font-weight:700;letter-spacing:.12em;color:#8d99ab;background:#ffffff08}
+.gcMadeGrid b.gcMadeLabel{text-align:left;padding-left:18px}
+.gcMadeGrid span{font-size:28px;font-weight:700;color:#d9e0ea}
+.gcMadeTeam{display:flex;align-items:center;gap:10px;padding-left:18px;text-align:left}
+.gcMadeTeam em{font-style:normal;font-size:26px;letter-spacing:.04em}
