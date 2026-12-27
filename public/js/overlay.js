@@ -1,6 +1,6 @@
 // OBS overlay: scorebug, banner, graphics, ticker, full-screens and wipes on a
 // 1920×1080 canvas.
-// URL: /overlay?layers=bug,banner,graphic,ticker,full,wipe#key=<overlay key>
+// URL: /overlay?layers=bug,banner,graphic,ticker,full,wipe,gamecast#key=<overlay key>
 // Leave out `layers` to show everything; list some to split them into
 // separate OBS sources.
 import {byId, clamp, clockText, esc, markActive, mix, photoPosition, pollLoop, readable, remaining, running, setTeamColors, setText, shade, validImage} from './common.js';
@@ -9,9 +9,10 @@ import {LOCAL, defaultDoc, localGet, onLocalChange} from './local-store.js';
 import {connectReceiver} from './obs-bridge.js';
 import {LOWER_KINDS, fitText, renderFull, renderWipe, updateFullClock} from './full-layer.js';
 import {coverAt, fullUp, wipeMs, wipeOver} from './transitions.js';
+import {createGamecast} from './gamecast-layer.js';
 
 const params = new URLSearchParams(location.search);
-const layers = new Set((params.get('layers') || 'bug,banner,graphic,ticker,full,wipe').split(',').map(s => s.trim()));
+const layers = new Set((params.get('layers') || 'bug,banner,graphic,ticker,full,wipe,gamecast').split(',').map(s => s.trim()));
 const hashParams = new URLSearchParams(location.hash.slice(1));
 const key = hashParams.get('key');
 // OBS mode: an OBS browser source gets the scorebug from the control panel
@@ -65,7 +66,7 @@ async function poll() {
 }
 
 function hideAll() {
-  ['bug', 'banner', 'stackGraphic', 'lowerGraphic', 'ticker', 'full', 'wipe'].forEach(id => { byId(id).hidden = true; });
+  ['bug', 'banner', 'stackGraphic', 'lowerGraphic', 'ticker', 'full', 'wipe', 'gamecast'].forEach(id => { byId(id).hidden = true; });
 }
 
 // ── Scorebug ────────────────────────────────────────────────────────────────
@@ -640,6 +641,15 @@ setInterval(() => {
   }
 }, 200);
 
+// ── Basketball gamecast: a full screen behind the scorebug (no camera) ─────
+const gamecast = layers.has('gamecast') ? createGamecast(byId('gamecast')) : null;
+function paintGamecast() {
+  const element = byId('gamecast');
+  const on = Boolean(gamecast) && !previewMode && live.sport === 'basketball' && live.gamecast?.on === true;
+  element.hidden = !on;
+  if (on) gamecast.paint(live, now());
+}
+
 // ── Wipes ───────────────────────────────────────────────────────────────────
 let wipeId = '';
 let wipeTimer = 0;
@@ -673,6 +683,7 @@ function liveForTicker() {
 function paint() {
   try {
     paintWipe();
+    paintGamecast();
     paintBug();
     paintBanner();
     paintGraphic();
