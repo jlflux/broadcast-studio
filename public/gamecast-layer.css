@@ -93,24 +93,21 @@
 .gcLine,.gcMade{position:absolute;top:812px;height:92px;border-radius:16px;overflow:hidden;background:linear-gradient(180deg,#0b111bf2,#070b12f2);box-shadow:inset 0 0 0 1px #ffffff1a,0 16px 40px #0006}
 .gcLine{left:64px;width:700px}
 .gcMade{left:784px;width:1072px}
-.gcLineTable{width:100%;height:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;text-transform:uppercase}
-.gcLineTable th{height:24px;font-size:16px;font-weight:700;letter-spacing:.12em;color:#8d99ab;background:#ffffff08}
-.gcLineTable td{height:33px;padding:0;font-size:28px;line-height:33px;font-weight:700;text-align:center;color:#d9e0ea}
-.gcLineTable .now{color:var(--studio)}
-.gcLineTable .tot{width:86px;font-size:34px;font-weight:800;color:#fff;background:#ffffff0d}
-.gcLineTable th.tot{font-size:16px;color:#8d99ab}
-.gcLineTeam,.gcLineTeamHead{width:210px;text-align:left !important;padding-left:18px}
-.gcLineTeam{font-size:26px !important;letter-spacing:.04em;white-space:nowrap}
-.gcLineTeam span{vertical-align:middle}
-.gcLineTeam i{display:inline-block;vertical-align:middle;margin-right:10px}
-.gcLineTeam i,.gcMadeTeam i{width:10px;height:22px;border-radius:3px;flex:none}
-tr.t0 .gcLineTeam i,.gcMadeTeam.t0 i{background:var(--l)}tr.t1 .gcLineTeam i,.gcMadeTeam.t1 i{background:var(--r)}
+.gcLineGrid{height:100%;box-sizing:border-box;padding-bottom:4px;display:grid;grid-template-rows:24px 1fr 1fr;align-items:center;text-align:center;font-variant-numeric:tabular-nums;text-transform:uppercase}
+.gcLineGrid b{height:24px;line-height:24px;font-size:16px;font-weight:700;letter-spacing:.12em;color:#8d99ab;background:#ffffff08}
+.gcLineGrid span{font-size:28px;line-height:1;font-weight:700;color:#d9e0ea}
+.gcLineGrid .now{color:var(--studio)}
+.gcLineGrid span.tot{align-self:stretch;display:grid;place-items:center;font-size:33px;font-weight:800;color:#fff;background:#ffffff0d}
+.gcMadeTeam i{width:10px;height:22px;border-radius:3px;flex:none}
+
+.gcMadeTeam.t0 i{background:var(--l)}
+.gcMadeTeam.t1 i{background:var(--r)}
 .gcMadeInner{display:flex;height:100%}
 .gcMadeHead{width:330px;display:flex;flex-direction:column;justify-content:center;gap:4px;padding:0 22px;border-right:1px solid #ffffff14;text-transform:uppercase}
 .gcMadeHead span:first-child{font-size:16px;font-weight:700;letter-spacing:.14em;color:#8d99ab}
 .gcRun{font-size:30px;font-weight:800;letter-spacing:.04em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .gcRun.t0{color:color-mix(in srgb,var(--l) 55%,#fff 45%)}.gcRun.t1{color:color-mix(in srgb,var(--r) 55%,#fff 45%)}
-.gcMadeGrid{flex:1;display:grid;grid-template-columns:200px repeat(4,1fr);grid-template-rows:24px 1fr 1fr;align-items:center;text-align:center;font-variant-numeric:tabular-nums;text-transform:uppercase}
+.gcMadeGrid{flex:1;box-sizing:border-box;padding-bottom:4px;display:grid;grid-template-columns:200px repeat(4,1fr);grid-template-rows:24px 1fr 1fr;align-items:center;text-align:center;font-variant-numeric:tabular-nums;text-transform:uppercase}
 .gcMadeGrid b{height:24px;line-height:24px;font-size:16px;font-weight:700;letter-spacing:.12em;color:#8d99ab;background:#ffffff08}
 .gcMadeGrid b.gcMadeLabel{text-align:left;padding-left:18px}
 .gcMadeGrid span{font-size:28px;font-weight:700;color:#d9e0ea}

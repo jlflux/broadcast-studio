@@ -3,6 +3,7 @@
 // from the scorebug clock, and sends the score (and basketball team fouls)
 // to the scorebug.
 import {$, $$, byId, esc, readable, remaining, serverNow, setText, toast, uid} from './common.js';
+import {notePlays, snapshot} from './plays.js';
 import {describe, points, score, teamFouls} from './stats-engine.js';
 
 const DIALOG = `<dialog id="playDialog"><form method="dialog" id="playForm"><h2 id="playTitle"></h2><div id="playFields" class="stack"></div><div class="row"><button value="cancel" formnovalidate>Cancel</button><button value="ok" class="primary" id="playSave">Save play</button></div></form></dialog>`;
@@ -42,11 +43,13 @@ export function createStatEntry({statsDoc, liveDoc, els, fallbackPeriod = () => 
     try {
       await liveDoc.commit(d => {
         const g = d.games[sport];
+        const before = snapshot(d);
         if (d.sport !== sport) return false;
         const fouls = trackFouls ? teamFouls(S().events, g.period) : g.fouls;
         if (g.score[0] === s[0] && g.score[1] === s[1] && (!trackFouls || (g.fouls[0] === fouls[0] && g.fouls[1] === fouls[1]))) return false;
         g.score = s;
         if (trackFouls) g.fouls = fouls;
+        notePlays(before, d, serverNow());
       });
     } catch (error) { fail(error); }
     finally { sending = false; afterChange(); }
