@@ -19,7 +19,7 @@ import {GENERAL_EVENTS, INPUT_EVENTS, ObsLink} from './obs.js';
 import {createSender} from './obs-bridge.js';
 import {cleanBreaks, createBreaks, findMedia, timeLeft} from './commercials.js';
 import {exportAll, importAll} from './local-store.js';
-import {notePlays, snapshot as playSnapshot} from './plays.js';
+import {notePlays, snapshot as playSnapshot, swapPlays} from './plays.js';
 
 // ── Documents ───────────────────────────────────────────────────────────────
 const liveDoc = new Doc('live', {onChange: () => { render(); publishObs(); }, interval: 800});
@@ -35,10 +35,13 @@ let feedKey = '';
 let fanKey = '';
 
 const fail = error => toast(error.message || String(error), 'error');
+// A change that returns this isn't something that happened in the game (sides
+// swapped, another game loaded).
+const NO_PLAYS = 'no plays';
 // Every change also writes the basketball play-by-play (score, fouls, timeouts,
 // period) for the gamecast.
 function change(fn, message) {
-  return liveDoc.commit(d => { const before = playSnapshot(d); const result = fn(d); if (result !== false) notePlays(before, d, serverNow()); return result; }).then(ok => { if (ok && message) toast(message); return ok; }).catch(error => { fail(error); return false; });
+  return liveDoc.commit(d => { const before = playSnapshot(d); const result = fn(d); if (result !== false && result !== NO_PLAYS) notePlays(before, d, serverNow()); return result; }).then(ok => { if (ok && message) toast(message); return ok; }).catch(error => { fail(error); return false; });
 }
 const changeGame = fn => change(d => fn(d.games[d.sport], d));
 const local = {
@@ -2000,6 +2003,7 @@ async function switchGame({entry, resume}) {
       });
       const title = entry?.title || resume?.title || '';
       if (title || d.fans) d.fans = {on: false, title: '', watchUrl: '', ...d.fans, ...(title ? {title} : {})};
+      return NO_PLAYS;
     });
     if (!okLive) return;
     await gamesDoc.commit(d => { d.current = entry?.id || ''; });
@@ -2093,9 +2097,11 @@ byId('swapTeams').onclick = async () => {
       g.score = swapPair(g.score); g.timeouts = swapPair(g.timeouts); g.possession = flip(g.possession);
       if (g.fouls) g.fouls = swapPair(g.fouls);
       if ('arrow' in g) g.arrow = flip(g.arrow);
+      swapPlays(g);
     }
     if (d.banner) d.banner.side = flip(d.banner.side);
     if (d.graphic) d.graphic.side = flip(d.graphic.side ?? -1);
+    return NO_PLAYS;
   }, 'Sides swapped');
   if (ok && statsDoc.doc && (statsDoc.doc.events.length || statsDoc.doc.teams.some(t => t.players.length))) {
     statsDoc.commit(s => {

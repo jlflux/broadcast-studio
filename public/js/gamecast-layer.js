@@ -5,7 +5,7 @@
 // location, so a basket's spot on the court is only a stand-in for its kind.
 import {validImage} from './common.js';
 import {paletteVars} from './full-layer.js';
-import {currentRun, describe, lineScore, madeByKind} from './plays.js';
+import {currentRun, describe, gameLog} from './plays.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
 function el(tag, className, text) {
@@ -96,6 +96,8 @@ export function createGamecast(root) {
   const queue = [];
   let busy = false;
   let current = null;
+  let latest = null;
+  let onLog = new Map();
   const parts = {};
 
   function build(live) {
@@ -126,7 +128,7 @@ export function createGamecast(root) {
   function paintFeed(live, plays) {
     const {teams} = live;
     const recent = plays.slice(-6).reverse();
-    const key = recent.map(p => p.id + p.s.join('-')).join('|');
+    const key = recent.map(p => p.id + '+' + p.n + ':' + p.s.join('-')).join('|');
     if (parts.list.dataset.key === key) return;
     const fresh = new Set(recent.map(p => p.id).filter(id => !parts.list.querySelector(`[data-id="${id}"]`)));
     parts.list.dataset.key = key;
@@ -151,34 +153,25 @@ export function createGamecast(root) {
     parts.list.dataset.ready = '1';
   }
 
-  function paintLine(live, g, plays) {
+  function paintLine(live, g, line) {
     const {teams} = live;
-    const {rows} = lineScore(plays, g.score);
-    const periods = ['1st', '2nd', '3rd', '4th'];
-    rows.forEach(r => { if (!periods.includes(r.period)) periods.push(r.period); });
-    const pts = new Map(rows.map(r => [r.period, r.pts]));
-    const table = el('table', 'gcLineTable');
-    const headRow = el('tr');
-    headRow.append(el('th', 'gcLineTeamHead', ''));
-    periods.forEach(p => headRow.append(el('th', p === g.period ? 'now' : '', p.replace(/(st|nd|rd|th)$/, ''))));
-    headRow.append(el('th', 'tot', 'T'));
-    table.append(headRow);
+    const periods = ['1st', '2nd', '3rd', '4th', ...['OT', '2OT', '3OT', '4OT', '5OT'].filter(p => line[p])];
+    const box = el('div', 'gcLineGrid');
+    box.style.gridTemplateColumns = `190px repeat(${periods.length}, 1fr) 86px`;
+    box.append(el('b', '', ''), ...periods.map(p => el('b', p === g.period ? 'now' : '', p.replace(/(st|nd|rd|th)$/, ''))), el('b', 'tot', 'T'));
+    // Periods already played show a 0; ones still to come stay blank.
+    const reached = periods.reduce((at, p, k) => (line[p] ? k : at), -1);
     [0, 1].forEach(i => {
-      const tr = el('tr', `t${i}`);
-      const name = el('td', 'gcLineTeam');
-      name.append(el('i', ''), el('span', '', teams[i].short || teams[i].name));
-      tr.append(name);
-      periods.forEach(p => tr.append(el('td', p === g.period ? 'now' : '', pts.has(p) ? String(pts.get(p)[i]) : '')));
-      tr.append(el('td', 'tot', String(g.score[i])));
-      table.append(tr);
+      const name = el('span', `gcMadeTeam t${i}`);
+      name.append(el('i', ''), el('em', '', teams[i].short || teams[i].name));
+      box.append(name, ...periods.map((p, k) => el('span', p === g.period ? 'now' : '', k <= reached ? String(line[p]?.[i] ?? 0) : '')), el('span', 'tot', String(g.score[i])));
     });
-    const key = table.outerHTML;
-    if (parts.line.dataset.key !== key) { parts.line.dataset.key = key; parts.line.replaceChildren(table); }
+    const key = box.outerHTML;
+    if (parts.line.dataset.key !== key) { parts.line.dataset.key = key; parts.line.replaceChildren(box); }
   }
 
-  function paintMade(live, g, plays) {
+  function paintMade(live, g, plays, made) {
     const {teams} = live;
-    const made = madeByKind(plays);
     const run = currentRun(plays);
     const box = el('div', 'gcMadeInner');
     const top = el('div', 'gcMadeHead');
@@ -269,21 +262,26 @@ export function createGamecast(root) {
     });
   }
 
-  async function run(live) {
+  async function run() {
     if (busy) return;
     busy = true;
     while (queue.length) {
       // Fall behind (a burst of taps): skip to the last few.
       while (queue.length > 3) queue.shift();
-      const play = queue.shift();
+      // Taken back before its turn: nothing to show.
+      const play = onLog.get(queue.shift().id);
+      if (!play) continue;
+      const live = latest;
       current = play;
-      paintState(live, live.games[live.sport]);
+      paintState(live, live.games.basketball);
       const fast = queue.length > 0;
       if (play.k === 'pts') {
         root.classList.add('playing');
         await ballFlight(play, fast ? 650 : 1000);
-        callout(live, play, fast ? 1500 : 2600);
-        await wait(fast ? 1500 : 2600);
+        if (onLog.get(play.id)?.n === play.n) {
+          callout(live, play, fast ? 1500 : 2600);
+          await wait(fast ? 1500 : 2600);
+        }
       } else {
         callout(live, play, fast ? 1400 : 2400);
         await wait(fast ? 1400 : 2400);
@@ -295,13 +293,15 @@ export function createGamecast(root) {
       current = null;
     }
     busy = false;
-    paintState(live, live.games[live.sport]);
+    if (latest) paintState(latest, latest.games.basketball);
   }
 
   return {
     paint(live, now) {
       const g = live.games.basketball;
-      const plays = Array.isArray(g.plays) ? g.plays : [];
+      const {plays, line, made} = gameLog(g);
+      latest = live;
+      onLog = new Map(plays.map(p => [p.id, p]));
       const nextShape = JSON.stringify([live.teams.map(t => [t.name, t.short, t.color, t.accent, t.logo.length, t.logoBacking]), live.style.dark, live.style.accent, live.style.brandLogo?.length]);
       if (nextShape !== shape) { shape = nextShape; build(live); }
       root.classList.toggle('bugTop', live.style.position.startsWith('top'));
@@ -311,14 +311,16 @@ export function createGamecast(root) {
       for (const play of plays) {
         if (seen.has(play.id)) continue;
         seen.add(play.id);
-        if (now - play.t < 20000 && play.k !== 'fix') queue.push(play);
+        if (now - play.t < 20000) queue.push(play);
       }
       if (seen.size > 400) seen = new Set(plays.map(p => p.id));
       paintFeed(live, plays);
-      paintLine(live, g, plays);
-      paintMade(live, g, plays);
+      paintLine(live, g, line);
+      paintMade(live, g, plays, made);
+      // A basket taken back while its card is up: take the card down.
+      if (current?.k === 'pts' && onLog.get(current.id)?.n !== current.n) parts.call.replaceChildren();
       paintState(live, g);
-      if (queue.length) run(live);
+      if (queue.length) run();
     },
   };
 }
