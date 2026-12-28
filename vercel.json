@@ -16,6 +16,10 @@
       "destination": "/control.html"
     },
     {
+      "source": "/mobile",
+      "destination": "/control.html"
+    },
+    {
       "source": "/overlay",
       "destination": "/overlay.html"
     },

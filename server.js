@@ -55,7 +55,7 @@ if (!env.SCOREBUG_ADMIN_PASSWORD || env.SCOREBUG_ADMIN_PASSWORD.length < 20) {
   console.error('Set SCOREBUG_ADMIN_PASSWORD (20+ characters), e.g.\n  SCOREBUG_ADMIN_PASSWORD=my-long-password-here npm run local');
 }
 const routes = Object.fromEntries(['doc', 'overlay', 'session', 'feed', 'fans', 'img'].map(route => [route, handler(route, env, () => storeReady)]));
-const rewrites = {'/': '/control.html', '/control': '/control.html', '/overlay': '/overlay.html', '/stats': '/stats.html', '/gamecast': '/gamecast.html', '/spotting': '/spotting.html', '/scoresheet': '/scoresheet.html', '/login': '/login.html'};
+const rewrites = {'/': '/control.html', '/control': '/control.html', '/mobile': '/control.html', '/overlay': '/overlay.html', '/stats': '/stats.html', '/gamecast': '/gamecast.html', '/spotting': '/spotting.html', '/scoresheet': '/scoresheet.html', '/login': '/login.html'};
 const types = {'.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css',
   '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.json': 'application/json', '.txt': 'text/plain'};
 
