@@ -2201,6 +2201,7 @@ function renderObsLinks() {
     ['Gamecast field', 'Virtual gamecast (put it below the scorebug)', new URL('/gamecast?output=1#key=' + overlayKey, location.origin).href],
     ['Gamecast control', 'Enter plays for the virtual gamecast', new URL('/gamecast', location.origin).href],
     ['Control panel dock', 'OBS → Docks → Custom Browser Docks', new URL('/control', location.origin).href],
+    ['Phone (Mobile view)', 'Open it on your phone: just the clock, possession, score, timeouts and fouls', new URL('/mobile', location.origin).href],
     ['Stat keeper', 'For the stats laptop or tablet', new URL('/stats', location.origin).href],
   ];
   byId('obsLinks').replaceChildren(...links.map(([name, hint, url]) => {
@@ -2771,19 +2772,47 @@ function simpleShown() {
 
 // ?view=simple or ?view=full in the address sets this window's view without
 // changing the others (an OBS dock for live and a bigger one for setup).
-const VIEW_PIN = ['simple', 'full'].includes(new URLSearchParams(location.search).get('view')) ? new URLSearchParams(location.search).get('view') : '';
-function setSimple(on) {
-  document.body.classList.toggle('simpleView', on);
-  if (!VIEW_PIN) local.set('view', on ? 'simple' : 'full');
+// /mobile is the same page pinned to the Mobile view.
+const VIEW_ASKED = location.pathname.startsWith('/mobile') ? 'mobile' : new URLSearchParams(location.search).get('view');
+const VIEW_PIN = ['simple', 'full', 'mobile'].includes(VIEW_ASKED) ? VIEW_ASKED : '';
+const IS_PHONE = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 500;
+// The Mobile view is the Simple view with most of it hidden and the rest laid
+// out for a thumb: game clock, possession, and each team's score, timeouts and
+// fouls, one team above the other.
+const isMobile = () => document.body.classList.contains('mobileView');
+function setView(view) {
+  document.body.classList.toggle('simpleView', view !== 'full');
+  document.body.classList.toggle('mobileView', view === 'mobile');
+  if (!VIEW_PIN) local.set('view', view);
   if (deskReady) layoutDesk();
-  if (on && liveDoc.ready) renderSimple();
+  if (view !== 'full' && liveDoc.ready) renderSimple();
+  keepAwake();
 }
+const setSimple = on => setView(on ? 'simple' : 'full');
+
+// Keep the phone's screen on while it's running the game. The lock drops when
+// the page is hidden, so it's asked for again when it comes back.
+let wakeLock = null;
+async function keepAwake() {
+  if (!navigator.wakeLock) return;
+  if (!isMobile()) { wakeLock?.release().catch(() => {}); wakeLock = null; return; }
+  if (document.hidden || (wakeLock && !wakeLock.released)) return;
+  try { wakeLock = await navigator.wakeLock.request('screen'); } catch { /* low battery, or it needs a tap first */ }
+}
+document.addEventListener('visibilitychange', keepAwake);
+document.addEventListener('click', keepAwake);
 
 // Fit the panel to the dock: pick the layout from the dock's shape, lay it out
 // at a base size, then zoom so it fills the dock without scrolling.
 function fitSimple() {
   const box = byId('simple');
   if (!document.body.classList.contains('simpleView') || box.classList.contains('inDesk') || !box.firstElementChild) return;
+  if (isMobile()) {
+    // Sized by CSS to fill the phone's screen.
+    box.classList.remove('sLand');
+    box.style.zoom = box.style.width = box.style.minHeight = '';
+    return;
+  }
   const W = window.innerWidth;
   const H = window.innerHeight;
   const land = W / H >= 1.2;
@@ -2827,10 +2856,17 @@ function buildSimple(d) {
       <span class="muted">&amp;</span><output class="sDist sEdit" id="sDist" data-edit="distance" title="Tap to type yards to go"></output>
       <button type="button" data-s="dist" data-to="10">10</button><button type="button" data-s="dist" data-to="Goal">Goal</button></div>`;
   byId('simple').innerHTML = `
+    <div class="sMobBar">
+      <select id="sMobPeriod" aria-label="Period"></select>
+      <button type="button" data-s="mobNext" id="sMobNext">Next →</button>
+      <span class="sMobConn" id="sMobConn" role="status"></span>
+      <button type="button" class="ghost" data-s="mobMore" title="Graphics, banners, commercials and the rest">More</button>
+    </div>
     <div class="sHead">
       <button type="button" class="big" id="sBug" data-s="bug"></button>
       <div class="sPeriodRow"><div class="segmented" id="sPeriod" role="group" aria-label="Period"></div><button type="button" data-s="nextPeriod" title="Next period: resets the game clock${hoops ? ', shot clock and team fouls' : ''}"><span class="nx">Next </span>→</button></div>
       <span class="onair" id="sObs" title="The overlay in OBS gets updates through this connection">OBS</span>
+      ${IS_PHONE ? '<button type="button" class="ghost" data-s="mobile" title="Just the clock, score, timeouts and fouls">Mobile</button>' : ''}
       <button type="button" class="ghost" data-s="full" id="sSetup" title="Teams, rosters, graphics, style and everything else">Setup ⚙</button>
     </div>
     <div class="sBody ${sport}">
@@ -2883,8 +2919,9 @@ function renderSimple() {
     if (hoops) byId('sBonus' + i).hidden = g.fouls[1 - i] < s.bonusAt;
   });
   buttons(byId('sPeriod'), PERIODS[d.sport].filter(p => !/^[34]OT$/.test(p) || p === g.period).map(p => [p, SIMPLE_PERIOD_LABEL[p] || p]), g.period, v => changeGame(game => { game.period = v; }));
+  options(byId('sMobPeriod'), PERIODS[d.sport].map(p => [p, {PREGAME: 'Pregame', HALF: 'Halftime', FINAL: 'Final'}[p] || p]), g.period);
   const short = i => d.teams[i].short || d.teams[i].name;
-  if (hoops) buttons(byId('sPoss'), [[0, '◀ ' + short(0)], [-1, 'Off'], [1, short(1) + ' ▶']], g.arrow, v => changeGame(game => { game.arrow = Number(v); }));
+  if (hoops) buttons(byId('sPoss'), [[0, '◀\uFE0E ' + short(0)], [-1, 'Off'], [1, short(1) + ' ▶\uFE0E']], g.arrow, v => changeGame(game => { game.arrow = Number(v); }));
   else [0, 1].forEach(i => byId('sBall' + i).setAttribute('aria-pressed', String(g.possession === i)));
   byId('sAuxOn').checked = g.showAux && !g.auxOff;
   byId('sShowClock').checked = g.showClock !== false;
@@ -2931,7 +2968,7 @@ function renderBreakRow() {
     const left = breakState.phase === 'playing' ? timeLeft(breakState) : '';
     const live = breakState.phase === 'playing' || breakState.phase === 'ended';
     html = breakSettings.slots.map((slot, k) => {
-      if (k === breakState.index) return `<button type="button" class="sAdOn" aria-pressed="true" disabled>▶ ${adName(slot, k)}${left ? ` <em>${left}</em>` : ''}</button>`;
+      if (k === breakState.index) return `<button type="button" class="sAdOn" aria-pressed="true" disabled>▶\uFE0E ${adName(slot, k)}${left ? ` <em>${left}</em>` : ''}</button>`;
       const at = breakState.queue.indexOf(k);
       return `<button type="button" data-s="ad" data-k="${k}"${at >= 0 ? ' class="sAdQueued" title="Lined up: tap to take it out"' : ' title="Line it up to play next"'}${slot.scene ? '' : ' disabled'}>${at >= 0 ? `<i>${at + 1}</i>` : '+ '}${adName(slot, k)}</button>`;
     }).join('')
@@ -2939,7 +2976,7 @@ function renderBreakRow() {
       + `<button type="button" class="primary" data-s="adBack"${live ? '' : ' disabled'}>↩ Back to game</button>`;
   } else if (breakSettings.slots.length) {
     const ready = breakSettings.slots.filter(slot => slot.scene).length;
-    html = (ready > 1 ? '<button type="button" class="sAdAll" data-s="adAll" title="Play every commercial in a row, then back to the game">▶ Play all</button>' : '')
+    html = (ready > 1 ? '<button type="button" class="sAdAll" data-s="adAll" title="Play every commercial in a row, then back to the game">▶\uFE0E Play all</button>' : '')
       + breakSettings.slots.map((slot, k) => `<button type="button" data-s="ad" data-k="${k}"${slot.scene ? '' : ' disabled title="Pick its scene in Setup ⚙ → Style → Commercials"'}>${adName(slot, k)}</button>`).join('');
   } else {
     html = '<button type="button" class="ghost" data-s="adSetup">+ Set up commercials</button>';
@@ -3002,6 +3039,16 @@ function closeSimpleEditor() {
   tickSimple();
 }
 
+// Next period resets the clock and team fouls, so on a phone it takes two taps.
+let nextArmed = 0;
+function armNext(button) {
+  clearTimeout(nextArmed);
+  const armed = button.classList.toggle('armed');
+  button.textContent = armed ? 'Tap again: next period' : 'Next →';
+  if (armed) nextArmed = setTimeout(() => { button.classList.remove('armed'); button.textContent = 'Next →'; }, 3000);
+  else nextPeriod();
+}
+
 function simpleClick(event) {
   const editTarget = event.target.closest('.sEdit');
   if (editTarget) { openSimpleEditor(editTarget); return; }
@@ -3019,6 +3066,9 @@ function simpleClick(event) {
   ({
     bug: () => change(d => { d.bugVisible = !d.bugVisible; }),
     full: () => setSimple(false),
+    mobile: () => setView('mobile'),
+    mobMore: () => setView('simple'),
+    mobNext: () => armNext(b),
     gameGo: () => toggleClock('game'),
     auxGo: () => toggleClock('aux'),
     auxReset: () => resetAux(b.dataset.kind),
@@ -3048,6 +3098,12 @@ function simpleClick(event) {
   }[b.dataset.s] || (() => {}))();
 }
 byId('simple').addEventListener('click', simpleClick);
+byId('simple').addEventListener('change', event => {
+  if (event.target.id !== 'sMobPeriod') return;
+  const {value} = event.target;
+  event.target.blur();
+  changeGame(g => { g.period = value; });
+});
 byId('simple').addEventListener('submit', event => {
   event.preventDefault();
   const form = byId('sEditor');
@@ -3076,6 +3132,8 @@ byId('simple').addEventListener('focusout', event => {
   if (event.target.id === 'sEditInput') setTimeout(() => { if (!byId('sEditor').contains(document.activeElement)) closeSimpleEditor(); }, 150);
 });
 byId('simpleOn').onclick = () => setSimple(true);
+byId('mobileOn').hidden = !IS_PHONE;
+byId('mobileOn').onclick = () => setView('mobile');
 setInterval(tickSimple, 100);
 
 // ── Keyboard ────────────────────────────────────────────────────────────────
@@ -3123,6 +3181,7 @@ onConnection(online => {
   const element = byId('connection');
   element.textContent = online ? 'Connected' : 'Offline — retrying';
   element.classList.toggle('online', online);
+  document.body.classList.toggle('offline', !online);
 });
 
 byId('signOut').onclick = signOut;
@@ -3135,7 +3194,7 @@ byId('signOut').onclick = signOut;
     feedKey = session.feedKey;
     fanKey = session.fanKey || '';
     if (LOCAL) document.body.classList.add('obsMode');
-    setSimple((VIEW_PIN || local.get('view', LOCAL ? 'simple' : 'full')) === 'simple');
+    setView(VIEW_PIN || local.get('view', LOCAL ? 'simple' : IS_PHONE ? 'mobile' : 'full'));
     renderBreaksCard(true);
     deskReady = true;
     layoutDesk();

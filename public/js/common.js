@@ -305,7 +305,7 @@ export async function getDoc(key) {
 export function toLogin() {
   if (LOCAL) return;
   const path = location.pathname;
-  location.replace(path.startsWith('/stats') ? '/login?next=stats' : path.startsWith('/gamecast') ? '/login?next=gamecast' : path.startsWith('/spotting') ? '/login?next=spotting' : path.startsWith('/scoresheet') ? '/login?next=scoresheet' : '/login');
+  location.replace(path.startsWith('/stats') ? '/login?next=stats' : path.startsWith('/gamecast') ? '/login?next=gamecast' : path.startsWith('/spotting') ? '/login?next=spotting' : path.startsWith('/scoresheet') ? '/login?next=scoresheet' : path.startsWith('/mobile') ? '/login?next=mobile' : '/login');
 }
 
 export async function getSession() {
