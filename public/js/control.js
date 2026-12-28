@@ -2616,6 +2616,23 @@ async function takeLineupLower(side) {
   await change(d => { d.full = {...full, id: uid(), showAt: serverNow(), hideAt: 0}; }, `${team.short || team.name} starters are up`);
 }
 
+// ── Basketball gamecast (behind the scorebug) ──
+function toggleGamecast() {
+  const on = !(L().gamecast?.on === true);
+  return change(d => { d.gamecast = {on}; }, on ? 'Gamecast is on' : 'Gamecast is off').catch(fail);
+}
+byId('gcToggle').onclick = () => toggleGamecast();
+function renderGamecastCard(d) {
+  const on = d.gamecast?.on === true;
+  const hoops = d.sport === 'basketball';
+  byId('gcToggle').textContent = on ? 'Turn the gamecast off' : 'Turn the gamecast on';
+  byId('gcToggle').classList.toggle('primary', !on);
+  byId('gcToggle').disabled = !hoops && !on;
+  byId('gcSport').hidden = hoops;
+  byId('gcChip').textContent = on && hoops ? 'ON AIR' : 'OFF';
+  byId('gcChip').classList.toggle('live', on && hoops);
+}
+
 // ── Live desk ───────────────────────────────────────────────────────────────
 // The Live tab with score buttons is one screen: game controls on the left
 // (the same controls as the Simple view), the program and a grid of graphics
@@ -2650,6 +2667,8 @@ const DESK = [
   fullKindCard('keys', 'Keys to the game', 'Three keys'),
   {id: 'ticker', title: 'Score ticker', sub: 'Other scores', nodes: () => [...byId('tab-ticker').children],
     take: () => byId('tickerToggle').click(), live: () => Boolean(tickerDoc.ready && tickerDoc.doc?.visible)},
+  {id: 'gamecast', title: 'Gamecast', sub: 'No camera · basketball', nodes: () => [byId('gamecastCard')],
+    take: () => toggleGamecast(), live: d => d.gamecast?.on === true && d.sport === 'basketball'},
   {id: 'wipe', title: 'Wipe & scenes', sub: 'Transition · OBS scenes', nodes: () => [byId('wipeCard')],
     take: () => byId('wipeGo').click(), live: (d, now) => Boolean(d.transition && now < d.transition.at + 2500)},
   {id: 'breaks', title: 'Commercials', sub: 'Play a break', nodes: () => [byId('breaksCard')], live: () => Boolean(breakState)},
@@ -3018,7 +3037,7 @@ function simpleClick(event) {
     fullClear: fsClear,
     final: () => takeFinal().catch(fail),
     halftime: () => takeHalftime().catch(fail),
-    gamecast: () => { const on = !(L().gamecast?.on === true); change(d => { d.gamecast = {on}; }, on ? 'Gamecast is on' : 'Gamecast is off'); },
+    gamecast: () => toggleGamecast(),
     ad: () => playBreak(Number(b.dataset.k)),
     adBack: endBreak,
     adAll: () => breaks.playAll().catch(fail),
@@ -3087,6 +3106,7 @@ function render() {
   renderStatGraphics();
   renderFullTab();
   renderWipeCard();
+  renderGamecastCard(L());
   renderTransitionStyle();
   renderGamePicker();
   renderLineup();

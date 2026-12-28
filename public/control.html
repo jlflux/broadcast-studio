@@ -138,6 +138,12 @@
             <div class="inline"><label style="flex:1">Seconds<input id="bannerSeconds" type="number" min="0" max="120" title="0 keeps it up until cleared"></label><button class="primary">Show</button><button type="button" id="bannerClear">Clear</button></div>
           </form>
         </section>
+        <section class="card" id="gamecastCard">
+          <header><h2>Gamecast</h2><span class="onair" id="gcChip">OFF</span></header>
+          <p class="hint" style="margin-top:0">No camera? A full-screen basketball gamecast behind the scorebug: a court that animates each basket (free throw, 2, 3), play-by-play, points by quarter and made baskets. It runs off your score, foul and timeout taps. Your scorebug, banners and graphics still go over it.</p>
+          <div class="row"><button type="button" class="primary" id="gcToggle">Turn the gamecast on</button></div>
+          <p class="hint" id="gcSport" hidden>Basketball only: switch the sport to basketball to use it.</p>
+        </section>
         <section class="card" id="wipeCard">
           <header><h2>Transition</h2><span class="onair" id="obsChip">OBS OFF</span></header>
           <div class="row">
